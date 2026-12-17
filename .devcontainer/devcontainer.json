@@ -1,0 +1,38 @@
+{
+  "name": "Leguliant (Bun + Express + React)",
+  "build": {
+    "dockerfile": "Dockerfile",
+    "context": ".."
+  },
+  "remoteUser": "bun",
+  // Skips building a second UID-remapped image; expects host `id -u` to be 1000 (matching `bun`). Other users may want to remove this.
+  "updateRemoteUserUID": false,
+  "forwardPorts": [3000, 5173],
+  "portsAttributes": {
+    "3000": {
+      "label": "Express Server",
+      "onAutoForward": "notify"
+    },
+    "5173": {
+      "label": "Vite Dev Server",
+      "onAutoForward": "notify"
+    }
+  },
+  "postCreateCommand": "if [ -f package.json ]; then bun install; fi",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "google.google-antigravity",
+        "oven.bun-vscode",
+        "dbaeumer.vscode-eslint",
+        "esbenp.prettier-vscode",
+        "yoavbls.pretty-ts-errors",
+        "sonarsource.sonarlint-vscode",
+        "stylelint.vscode-stylelint",
+        "dsznajder.es7-react-js-snippets",
+        "vitest.explorer",
+        "ryanluker.vscode-coverage-gutters"
+      ]
+    }
+  }
+}

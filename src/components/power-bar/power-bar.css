@@ -1,0 +1,23 @@
+
+
+
+
+.bar {
+  display: inline-block;
+  width: 30em;
+  height: 2em; 
+  border-radius: 10%;
+  background: whiteSmoke;
+  box-shadow: 4px -40px 60px 5px rgb(26, 117, 206) inset;
+}
+
+/* HTML: <div class="loader"></div> */
+.power-bar-loader {
+  background:
+   linear-gradient(#000 0 0) 0/0% no-repeat
+   #ddd;
+}
+@keyframes l1 {
+    100% {background-size:100%}
+}
+
