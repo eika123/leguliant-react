@@ -109,7 +109,9 @@ export function App() {
       </div>
 
       
-      <PowerBar power={power} />
+      <div style={{ visibility: power > 0 ? "visible" : "hidden" }}>
+        <PowerBar power={power} />
+      </div>
 
       <h1>Bun + React</h1>
       <p>
