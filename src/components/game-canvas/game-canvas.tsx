@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import archerSvg from "../../../icons/archer/elf-archer.svg";
+import orcGruntSvg from "../../../icons/monsters/orcs/orc-grunt.svg";
 import "./game-canvas.css";
 
 interface GameCanvasProps {
@@ -32,6 +33,9 @@ export function GameCanvas({
     const archerImg = new Image();
     archerImg.src = archerSvg;
 
+    const orcGruntImg = new Image();
+    orcGruntImg.src = orcGruntSvg;
+
     let animationFrameId = 0;
 
     const render = () => {
@@ -48,6 +52,19 @@ export function GameCanvas({
         const archerW = 112;
         const archerH = 160;
         ctx.drawImage(archerImg, 24, groundY - archerH + 10, archerW, archerH);
+      }
+
+      // orc grunt on opposite side
+      if (orcGruntImg.complete && orcGruntImg.naturalWidth > 0) {
+        const orcGruntW = 90;
+        const orcGruntH = 140;
+        ctx.drawImage(
+          orcGruntImg,
+          width - orcGruntW - 24,
+          groundY - orcGruntH + 10,
+          orcGruntW,
+          orcGruntH,
+        );
       }
 
       animationFrameId = requestAnimationFrame(render);
