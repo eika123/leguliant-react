@@ -1,5 +1,6 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type MouseEvent as ReactMouseEvent } from "react";
 import archerSvg from "../../../icons/archer/elf-archer.svg";
+import recurveLongbowSvg from "../../../icons/archer/bows/recurve-longbow.svg";
 import arrowSvg from "../../../icons/archer/arrow.svg";
 import orcGruntSvg from "../../../icons/monsters/orcs/orc-grunt.svg";
 import "./game-canvas.css";
@@ -39,12 +40,17 @@ interface Arrow {
 
 const ARCHER_W = 112;
 const ARCHER_H = 160;
+const BOW_W = 32;
+const BOW_H = 120;
+const BOW_GRIP_X = 21.6;
+const BOW_GRIP_Y = 49.6;
+const BOW_ARROW_TIP_OFFSET = 28;
 const ORC_W = 90;
 const ORC_H = 140;
 const ARROW_W = 48;
 const ARROW_H = 15;
 const GRAVITY = 520;
-const STUCK_LIFETIME = 1.2;
+const STUCK_LIFETIME = 2.5;
 
 function getFigureHitboxes(
   x: number,
@@ -53,12 +59,12 @@ function getFigureHitboxes(
   height: number,
   groundY: number,
 ): FigureHitboxes {
-  const headWidth = width * 0.3;
-  const headHeight = height * 0.2;
+  const headWidth = width * 0.2;
+  const headHeight = height * 0.14;
   const headX = x + (width - headWidth) * 0.45;
   const headY = y + height * 0.13;
 
-  const bodyWidth = width * 0.46;
+  const bodyWidth = width * 0.35;
   const bodyX = x + (width - bodyWidth) * 0.52;
   const bodyY = headY + headHeight;
   const bodyHeight = Math.max(0, groundY - bodyY);
@@ -78,6 +84,34 @@ function pointInHitbox(px: number, py: number, box: Hitbox): boolean {
   );
 }
 
+function getMousePos(
+  canvas: HTMLCanvasElement,
+  event: MouseEvent | ReactMouseEvent<HTMLCanvasElement>,
+  logicalWidth: number,
+  logicalHeight: number,
+): { x: number; y: number } {
+  const rect = canvas.getBoundingClientRect();
+
+  // Account for any CSS transform: scale(...) applied to the canvas or an ancestor
+  const cssScaleX =
+    canvas.offsetWidth > 0 ? rect.width / canvas.offsetWidth : 1;
+  const cssScaleY =
+    canvas.offsetHeight > 0 ? rect.height / canvas.offsetHeight : 1;
+
+  // getBoundingClientRect() includes the CSS border, so offset by the scaled border width
+  const innerLeft = rect.left + canvas.clientLeft * cssScaleX;
+  const innerTop = rect.top + canvas.clientTop * cssScaleY;
+
+  const innerWidth = canvas.clientWidth * cssScaleX || rect.width;
+  const innerHeight = canvas.clientHeight * cssScaleY || rect.height;
+
+  // Map from rendered inner CSS pixels to logical canvas coordinates (0..width, 0..height)
+  return {
+    x: (event.clientX - innerLeft) * (logicalWidth / innerWidth),
+    y: (event.clientY - innerTop) * (logicalHeight / innerHeight),
+  };
+}
+
 export function GameCanvas({
   power,
   phase,
@@ -92,27 +126,30 @@ export function GameCanvas({
   const arrowsRef = useRef<Arrow[]>([]);
   const prevPhaseRef = useRef(phase);
   const chargePowerRef = useRef(0);
+  const launchAngle = useRef(-0.12);
+
+  const groundY = height - 64;
+  const archerX = 24;
+  const archerY = groundY - ARCHER_H + 10;
+  // Pivot the bow at the elf's front hand
+  const bowPivotX = archerX + ARCHER_W * (94 / 140);
+  const bowPivotY = archerY + ARCHER_H * (72 / 200);
 
   if (phase === "charging") {
     chargePowerRef.current = power;
   } else if (prevPhaseRef.current === "charging" && phase === "released") {
-    const groundY = height - 64;
-    const archerX = 24;
-    const archerY = groundY - ARCHER_H + 10;
-    // Spawn near the nocked arrow tip on the elf's bow
-    const spawnX = archerX + ARCHER_W * 0.85;
-    const spawnY = archerY + ARCHER_H * 0.37;
-
     const clampedPower = Math.max(0.05, Math.min(1, chargePowerRef.current));
-    const speed = 320 + clampedPower * 640;
-    const launchAngle = -0.22;
+    const speed = 500 + clampedPower * 1640;
+    const angle = launchAngle.current;
+    const spawnX = bowPivotX + Math.cos(angle) * BOW_ARROW_TIP_OFFSET;
+    const spawnY = bowPivotY + Math.sin(angle) * BOW_ARROW_TIP_OFFSET;
 
     arrowsRef.current.push({
       x: spawnX,
       y: spawnY,
-      vx: Math.cos(launchAngle) * speed,
-      vy: Math.sin(launchAngle) * speed,
-      angle: launchAngle,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      angle,
       stuck: false,
       stuckTimer: 0,
       hitZone: null,
@@ -134,6 +171,9 @@ export function GameCanvas({
     const archerImg = new Image();
     archerImg.src = archerSvg;
 
+    const bowImg = new Image();
+    bowImg.src = recurveLongbowSvg;
+
     const arrowImg = new Image();
     arrowImg.src = arrowSvg;
 
@@ -142,6 +182,19 @@ export function GameCanvas({
 
     let animationFrameId = 0;
     let lastTime = performance.now();
+
+    //// ------------ mouse aim listener -------------------------------
+    let mousePos: { x: number; y: number } | null = null;
+
+    const onMouseMove = (e: MouseEvent) => {
+      mousePos = getMousePos(canvas, e, width, height);
+      const dx = Math.max(0, mousePos.x - bowPivotX);
+      const dy = mousePos.y - bowPivotY;
+      launchAngle.current = Math.atan2(dy, dx);
+    };
+
+    window.addEventListener("mousemove", onMouseMove);
+    // --------------------------------------------------------------
 
     const render = (now: number) => {
       const dt = Math.min(0.05, (now - lastTime) / 1000);
@@ -159,23 +212,40 @@ export function GameCanvas({
       if (archerImg.complete && archerImg.naturalWidth > 0) {
         ctx.drawImage(
           archerImg,
-          24,
+          archerX,
           groundY - ARCHER_H + 10,
           ARCHER_W,
           ARCHER_H,
         );
       }
 
+      // Bow and nocked arrow rotated around the elf's front hand
+      const aimAngle = launchAngle.current;
+      const drawPullback =
+        latestRef.current.phase === "charging"
+          ? latestRef.current.power * 10
+          : 0;
+      ctx.save();
+      ctx.translate(bowPivotX, bowPivotY);
+      ctx.rotate(aimAngle);
+      if (bowImg.complete && bowImg.naturalWidth > 0) {
+        ctx.drawImage(bowImg, -BOW_GRIP_X, -BOW_GRIP_Y, BOW_W, BOW_H);
+      }
+      if (arrowImg.complete && arrowImg.naturalWidth > 0) {
+        ctx.drawImage(
+          arrowImg,
+          BOW_ARROW_TIP_OFFSET - ARROW_W - drawPullback,
+          -ARROW_H / 2,
+          ARROW_W,
+          ARROW_H,
+        );
+      }
+      ctx.restore();
+
       // orc grunt on opposite side
       const orcX = width - ORC_W - 24;
       const orcY = groundY - ORC_H + 10;
-      const orcHitboxes = getFigureHitboxes(
-        orcX,
-        orcY,
-        ORC_W,
-        ORC_H,
-        groundY,
-      );
+      const orcHitboxes = getFigureHitboxes(orcX, orcY, ORC_W, ORC_H, groundY);
       if (orcGruntImg.complete && orcGruntImg.naturalWidth > 0) {
         ctx.drawImage(orcGruntImg, orcX, orcY, ORC_W, ORC_H);
       }
@@ -199,6 +269,20 @@ export function GameCanvas({
         );
         ctx.restore();
       }
+
+      // Aim line from the bow along launchAngle
+      ctx.save();
+      ctx.strokeStyle = "rgba(226, 232, 240, 0.35)";
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(bowPivotX, bowPivotY);
+      ctx.lineTo(
+        bowPivotX + Math.cos(launchAngle.current) * 48,
+        bowPivotY + Math.sin(launchAngle.current) * 48,
+      );
+      ctx.stroke();
+      ctx.restore();
 
       // Update and draw arrows
       const activeArrows: Arrow[] = [];
@@ -257,7 +341,10 @@ export function GameCanvas({
     };
 
     animationFrameId = requestAnimationFrame(render);
-    return () => cancelAnimationFrame(animationFrameId);
+    return () => {
+      cancelAnimationFrame(animationFrameId);
+      window.removeEventListener("mousemove", onMouseMove);
+    };
   }, [width, height]);
 
   return (

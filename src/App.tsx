@@ -95,12 +95,6 @@ export function App() {
   const { power, phase } = usePowerCharge(isCharging);
   return (
     <div className="app">
-      <LoaderIcon />
-      <div className="logo-container">
-        <img src={logo} alt="Bun Logo" className="logo bun-logo" />
-        <img src={reactLogo} alt="React Logo" className="logo react-logo" />
-      </div>
-
       <div
         style={{
           display: "flex",
