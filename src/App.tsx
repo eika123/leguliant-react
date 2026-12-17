@@ -109,7 +109,7 @@ export function App() {
       </div>
 
       <div style={{ visibility: phase == "charging" ? "visible" : "hidden" }}>
-        <PowerBar power={power} />
+        <PowerBar power={power} orientation="vertical"/>
       </div>
 
       {/*
