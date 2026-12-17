@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 90" width="120" height="90">
+  <!-- Back legs -->
+  <path d="M50 48 L32 24 L14 40" fill="none" stroke="#1e1b4b" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M58 44 L48 18 L34 10" fill="none" stroke="#1e1b4b" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M68 44 L78 18 L96 14" fill="none" stroke="#1e1b4b" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M76 48 L96 26 L112 42" fill="none" stroke="#1e1b4b" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+
+  <!-- Venom Abdomen -->
+  <ellipse cx="78" cy="48" rx="23" ry="18" fill="#2e1065" stroke="#0f0720" stroke-width="2.5" />
+  <circle cx="78" cy="42" r="4" fill="#22c55e" opacity="0.85" />
+  <circle cx="88" cy="50" r="3" fill="#22c55e" opacity="0.85" />
+  <circle cx="72" cy="54" r="2.5" fill="#4ade80" opacity="0.85" />
+
+  <!-- Head -->
+  <circle cx="46" cy="52" r="14" fill="#3b0764" stroke="#0f0720" stroke-width="2.5" />
+
+  <!-- Glowing Green Eyes -->
+  <circle cx="36" cy="48" r="2.6" fill="#4ade80" />
+  <circle cx="42" cy="45" r="2" fill="#4ade80" />
+  <circle cx="36" cy="53" r="1.8" fill="#bbf7d0" />
+
+  <!-- Dripping Venom Fangs -->
+  <path d="M33 56 L26 67 L33 63 Z" fill="#86efac" stroke="#14532d" stroke-width="1.5" />
+  <path d="M39 59 L34 69 L40 65 Z" fill="#86efac" stroke="#14532d" stroke-width="1.5" />
+
+  <!-- Front legs -->
+  <path d="M44 58 L24 68 L10 84" fill="none" stroke="#312e81" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M54 60 L44 74 L30 84" fill="none" stroke="#312e81" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M64 60 L74 74 L84 84" fill="none" stroke="#312e81" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M76 58 L100 68 L114 84" fill="none" stroke="#312e81" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" />
+</svg>

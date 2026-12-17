@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 90" width="120" height="90">
+  <!-- Back legs (4) -->
+  <path d="M52 48 L36 28 L18 42" fill="none" stroke="#1e1b18" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M58 46 L50 22 L38 14" fill="none" stroke="#1e1b18" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M68 46 L76 22 L92 18" fill="none" stroke="#1e1b18" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M74 48 L92 30 L108 44" fill="none" stroke="#1e1b18" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+
+  <!-- Abdomen (right/back) -->
+  <ellipse cx="78" cy="48" rx="22" ry="18" fill="#292524" stroke="#14110f" stroke-width="2.5" />
+  <path d="M70 36 Q82 40 90 48 Q82 56 70 60" fill="none" stroke="#44403c" stroke-width="2" />
+
+  <!-- Cephalothorax / Head (left/front, facing archer) -->
+  <circle cx="48" cy="52" r="14" fill="#332e2a" stroke="#14110f" stroke-width="2.5" />
+
+  <!-- Glowing Red Eyes -->
+  <circle cx="38" cy="48" r="2.5" fill="#ef4444" />
+  <circle cx="43" cy="45" r="2" fill="#ef4444" />
+  <circle cx="37" cy="53" r="1.8" fill="#fca5a5" />
+
+  <!-- Fangs -->
+  <path d="M35 56 L28 65 L34 62 Z" fill="#e7e5e4" stroke="#1c1917" stroke-width="1.5" />
+  <path d="M40 59 L35 67 L41 64 Z" fill="#e7e5e4" stroke="#1c1917" stroke-width="1.5" />
+
+  <!-- Front legs (4) -->
+  <path d="M46 58 L26 68 L12 82" fill="none" stroke="#292524" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M54 60 L44 74 L32 84" fill="none" stroke="#292524" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M64 60 L72 74 L82 84" fill="none" stroke="#292524" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M76 58 L98 68 L112 82" fill="none" stroke="#292524" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" />
+</svg>

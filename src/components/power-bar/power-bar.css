@@ -1,5 +1,3 @@
-
-
 .bar-horizontal,
 .bar-vertical {
   display: inline-block;
@@ -10,15 +8,14 @@
 
 .bar-horizontal {
   width: 30em;
-  height: 2em; 
+  height: 2em;
 }
 
 .bar-vertical {
   width: 2em;
-  height: 30em; 
+  height: 30em;
 }
 
-/* HTML: <div class="loader"></div> */
 .power-bar-loader-vertical {
   background: linear-gradient(#000 0 0) bottom no-repeat #ddd;
   background-size: 100% clamp(0%, calc(var(--power, 0) * 100%), 100%);
@@ -30,6 +27,7 @@
 }
 
 @keyframes l1 {
-    100% {background-size:100%}
+  100% {
+    background-size: 100%;
+  }
 }
-

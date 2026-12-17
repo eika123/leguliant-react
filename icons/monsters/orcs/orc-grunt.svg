@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 150" width="120" height="150">
+  <!-- Cleaver / Sword (facing left) -->
+  <path d="M26 78 L6 52 L16 46 L34 72 Z" fill="#94a3b8" stroke="#334155" stroke-width="2" stroke-linejoin="round" />
+  <rect x="28" y="72" width="10" height="6" rx="2" fill="#78350f" />
+
+  <!-- Legs & Boots -->
+  <rect x="46" y="102" width="12" height="32" rx="4" fill="#4d7c0f" stroke="#1a2e05" stroke-width="2" />
+  <rect x="64" y="102" width="12" height="32" rx="4" fill="#4d7c0f" stroke="#1a2e05" stroke-width="2" />
+  <rect x="43" y="128" width="16" height="10" rx="3" fill="#451a03" />
+  <rect x="62" y="128" width="16" height="10" rx="3" fill="#451a03" />
+
+  <!-- Torso & Leather Armor -->
+  <path d="M40 54 L80 54 L84 106 L38 106 Z" fill="#65a30d" stroke="#1a2e05" stroke-width="2.5" stroke-linejoin="round" />
+  <path d="M42 58 L78 58 L76 96 L44 96 Z" fill="#78350f" stroke="#451a03" stroke-width="2" />
+  <!-- Iron Shoulder Pad -->
+  <path d="M68 48 Q88 46 86 64 L66 64 Z" fill="#64748b" stroke="#1e293b" stroke-width="2" />
+
+  <!-- Front Arm -->
+  <path d="M44 64 L30 78" stroke="#65a30d" stroke-width="10" stroke-linecap="round" />
+
+  <!-- Head & Tusks -->
+  <circle cx="56" cy="36" r="16" fill="#65a30d" stroke="#1a2e05" stroke-width="2.5" />
+  <circle cx="48" cy="34" r="2.5" fill="#dc2626" />
+  <polygon points="43,45 40,37 47,43" fill="#fef3c7" stroke="#1a2e05" stroke-width="1.5" />
+  <polygon points="51,46 49,38 55,44" fill="#fef3c7" stroke="#1a2e05" stroke-width="1.5" />
+</svg>
