@@ -19,10 +19,10 @@ body::before {
   inset: 0;
   z-index: -1;
   opacity: 0.05;
-  background: url("../icons/bun-tutorial/logo.svg");
-  background-size: 256px;
+  /* background: url("../icons/bun-tutorial/logo.svg"); */
+  /* background-size: 256px; */
   transform: rotate(-12deg) scale(1.35);
-  animation: slide 30s linear infinite;
+  /* animation: slide 30s linear infinite; */
   pointer-events: none;
 }
 @keyframes slide {
