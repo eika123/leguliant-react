@@ -67,7 +67,7 @@ function useTimer(allowed_time: number, active: boolean): number
 };
 
 
-function usePowerCharge(isCharging: boolean): { power: number; phase: boolean } {
+function usePowerCharge(isCharging: boolean): { power: number; phase: string} {
 
   const available_time = TIME_IN_MILLISECONDS_TO_COUNTDOWN
   const time = useTimer(available_time, isCharging)
@@ -94,7 +94,7 @@ function usePowerCharge(isCharging: boolean): { power: number; phase: boolean } 
     }
   }, [time, isCharging] );
   
-  return { power: power, phase: !isCharging };
+  return { power: power, phase: phase};
 }
 
 export function App() {
@@ -108,16 +108,17 @@ export function App() {
         <img src={reactLogo} alt="React Logo" className="logo react-logo" />
       </div>
 
-      
-      <div style={{ visibility: power > 0 ? "visible" : "hidden" }}>
+      <div style={{ visibility: phase == "charging" ? "visible" : "hidden" }}>
         <PowerBar power={power} />
       </div>
 
+      {/*
       <h1>Bun + React</h1>
       <p>
         Edit <code>src/App.tsx</code> and save to test HMR...
       </p>
       <APITester />
+      */}
     </div>
   );
 }
