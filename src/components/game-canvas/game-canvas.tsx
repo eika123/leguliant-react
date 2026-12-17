@@ -9,6 +9,21 @@ interface GameCanvasProps {
   phase: string;
   width?: number;
   height?: number;
+  showHitboxes?: boolean;
+}
+
+type HitZone = "head" | "body";
+
+interface Hitbox {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+interface FigureHitboxes {
+  head: Hitbox;
+  body: Hitbox;
 }
 
 interface Arrow {
@@ -19,6 +34,7 @@ interface Arrow {
   angle: number;
   stuck: boolean;
   stuckTimer: number;
+  hitZone: HitZone | null;
 }
 
 const ARCHER_W = 112;
@@ -30,15 +46,48 @@ const ARROW_H = 15;
 const GRAVITY = 520;
 const STUCK_LIFETIME = 1.2;
 
+function getFigureHitboxes(
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  groundY: number,
+): FigureHitboxes {
+  const headWidth = width * 0.3;
+  const headHeight = height * 0.2;
+  const headX = x + (width - headWidth) * 0.45;
+  const headY = y + height * 0.13;
+
+  const bodyWidth = width * 0.46;
+  const bodyX = x + (width - bodyWidth) * 0.52;
+  const bodyY = headY + headHeight;
+  const bodyHeight = Math.max(0, groundY - bodyY);
+
+  return {
+    head: { x: headX, y: headY, width: headWidth, height: headHeight },
+    body: { x: bodyX, y: bodyY, width: bodyWidth, height: bodyHeight },
+  };
+}
+
+function pointInHitbox(px: number, py: number, box: Hitbox): boolean {
+  return (
+    px >= box.x &&
+    px <= box.x + box.width &&
+    py >= box.y &&
+    py <= box.y + box.height
+  );
+}
+
 export function GameCanvas({
   power,
   phase,
   width = 640,
   height = 480,
+  showHitboxes = false,
 }: GameCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const latestRef = useRef({ power, phase });
-  latestRef.current = { power, phase };
+  const latestRef = useRef({ power, phase, showHitboxes });
+  latestRef.current = { power, phase, showHitboxes };
 
   const arrowsRef = useRef<Arrow[]>([]);
   const prevPhaseRef = useRef(phase);
@@ -66,6 +115,7 @@ export function GameCanvas({
       angle: launchAngle,
       stuck: false,
       stuckTimer: 0,
+      hitZone: null,
     });
     chargePowerRef.current = 0;
   }
@@ -119,8 +169,35 @@ export function GameCanvas({
       // orc grunt on opposite side
       const orcX = width - ORC_W - 24;
       const orcY = groundY - ORC_H + 10;
+      const orcHitboxes = getFigureHitboxes(
+        orcX,
+        orcY,
+        ORC_W,
+        ORC_H,
+        groundY,
+      );
       if (orcGruntImg.complete && orcGruntImg.naturalWidth > 0) {
         ctx.drawImage(orcGruntImg, orcX, orcY, ORC_W, ORC_H);
+      }
+
+      if (latestRef.current.showHitboxes) {
+        ctx.save();
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = "#ef4444";
+        ctx.strokeRect(
+          orcHitboxes.head.x,
+          orcHitboxes.head.y,
+          orcHitboxes.head.width,
+          orcHitboxes.head.height,
+        );
+        ctx.strokeStyle = "#f59e0b";
+        ctx.strokeRect(
+          orcHitboxes.body.x,
+          orcHitboxes.body.y,
+          orcHitboxes.body.width,
+          orcHitboxes.body.height,
+        );
+        ctx.restore();
       }
 
       // Update and draw arrows
@@ -132,16 +209,21 @@ export function GameCanvas({
           arrow.y += arrow.vy * dt;
           arrow.angle = Math.atan2(arrow.vy, arrow.vx);
 
-          const hitsOrc =
-            arrow.x >= orcX + 16 &&
-            arrow.x <= orcX + ORC_W - 12 &&
-            arrow.y >= orcY + 4 &&
-            arrow.y <= groundY;
+          const hitZone: HitZone | null = pointInHitbox(
+            arrow.x,
+            arrow.y,
+            orcHitboxes.head,
+          )
+            ? "head"
+            : pointInHitbox(arrow.x, arrow.y, orcHitboxes.body)
+              ? "body"
+              : null;
           const hitsGround = arrow.y >= groundY;
 
-          if (hitsOrc || hitsGround) {
+          if (hitZone || hitsGround) {
             arrow.stuck = true;
-            if (hitsGround) {
+            arrow.hitZone = hitZone;
+            if (hitsGround && !hitZone) {
               arrow.y = groundY;
             }
           }
