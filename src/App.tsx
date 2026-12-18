@@ -1,6 +1,6 @@
 import "./index.css";
 
-import { Game } from "./components/game-state/game-state";
+import { Game } from "./game/state/game-state";
 
 export function App() {
   return (
