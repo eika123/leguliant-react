@@ -3,12 +3,14 @@ import { ELVEN_LONGBOW_CONFIG } from "../canvas/archer-renderer";
 import { STRIDE_LENGTH_PX } from "../canvas/run-cycle";
 import {
   ARROW_PHYSICS_CONFIG,
+  BLOOD_SPLATTER_CONFIG,
   DAMAGE_NUMBER_CONFIG,
   MELEE_ATTACK_CONFIG,
   WALK_PHASE_CONFIG,
   advanceWalkPhase,
   calculateAimAngle,
   createArrow,
+  createBloodSplatter,
   createDamageNumber,
   createInitialMeleeAttackState,
   detectArrowHit,
@@ -20,6 +22,7 @@ import {
   isPointInHitbox,
   mapClientPointToCanvas,
   stepArrows,
+  stepBloodParticles,
   stepDamageNumbers,
   stepMeleeAttack,
   tryStartMeleeAttack,
@@ -274,5 +277,25 @@ describe("combat-simulation", () => {
     const stabBox = getMeleeHitbox(80, 100, 112, 160);
     expect(doHitboxesOverlap(stabBox, SAMPLE_HITBOXES.body)).toBe(true);
     expect(detectMeleeHits(stabBox, [SAMPLE_TARGET])).toEqual(["orc-1"]);
+  });
+
+  test("spawns directional blood splatter droplets, grounds them at groundY, and expires stains", () => {
+    const droplets = createBloodSplatter(300, 290, 1, () => 0.5);
+    expect(droplets.length).toBe(BLOOD_SPLATTER_CONFIG.particleCount);
+    expect(droplets[0]!.velocityX).toBeGreaterThan(0);
+
+    const airborne = stepBloodParticles(droplets, 0.05, 500);
+    expect(airborne.length).toBe(droplets.length);
+    expect(airborne[0]!.isGrounded).toBe(false);
+
+    const grounded = stepBloodParticles(droplets, 0.4, 300);
+    expect(grounded.every((particle) => particle.isGrounded)).toBe(true);
+
+    const expired = stepBloodParticles(
+      grounded,
+      BLOOD_SPLATTER_CONFIG.groundStainLifetimeSec + 1,
+      300,
+    );
+    expect(expired).toEqual([]);
   });
 });

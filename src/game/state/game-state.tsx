@@ -31,6 +31,7 @@ import {
   advanceWalkPhase,
   calculateAimAngle,
   createArrow,
+  createBloodSplatter,
   createDamageNumber,
   createInitialMeleeAttackState,
   detectMeleeHits,
@@ -38,10 +39,12 @@ import {
   getGroundY,
   getMeleeHitbox,
   stepArrows,
+  stepBloodParticles,
   stepDamageNumbers,
   stepMeleeAttack,
   tryStartMeleeAttack,
   type ArrowTarget,
+  type BloodParticle,
   type GameWorldState,
 } from "./combat-simulation";
 import { useKeyHold, usePowerCharge } from "./effects";
@@ -143,6 +146,7 @@ function GameState({
     enemies: createInitialEnemies(width, groundY),
     arrows: [],
     damageNumbers: [],
+    bloodParticles: [],
     meleeAttack: createInitialMeleeAttackState(),
     archerDeathElapsedSec: 0,
     groundBuffs: [...INITIAL_GROUND_BUFFS],
@@ -183,6 +187,7 @@ function GameState({
       enemies: createInitialEnemies(width, groundY),
       arrows: [],
       damageNumbers: [],
+      bloodParticles: [],
       meleeAttack: createInitialMeleeAttackState(),
       archerDeathElapsedSec: 0,
       groundBuffs: [...INITIAL_GROUND_BUFFS],
@@ -279,6 +284,11 @@ function GameState({
           world.damageNumbers,
           deltaTimeSec,
         );
+        world.bloodParticles = stepBloodParticles(
+          world.bloodParticles,
+          deltaTimeSec,
+          world.groundY,
+        );
         if (missionRef.current.status === "defeated") {
           world.archerDeathElapsedSec = Math.min(
             ARCHER_DEATH_DURATION_SEC,
@@ -357,6 +367,7 @@ function GameState({
       );
 
       const pendingCombatTexts: ReturnType<typeof createDamageNumber>[] = [];
+      const pendingBloodParticles: BloodParticle[] = [];
 
       if (world.groundBuffs.length > 0) {
         const pickupResult = collectOverlappingBuffs(
@@ -429,6 +440,13 @@ function GameState({
             false,
             undefined,
             true,
+          ),
+        );
+        pendingBloodParticles.push(
+          ...createBloodSplatter(
+            archerCenterX,
+            world.archerY + ELF_ARCHER_RIG.height * 0.45,
+            -1,
           ),
         );
       }
@@ -513,6 +531,11 @@ function GameState({
         finalEnemies = meleeHitEnemies;
         newlyDefeatedCount += meleeDefeatedIds.length;
         allAppliedHits.push(...meleeAppliedHits);
+        for (const meleeHit of meleeAppliedHits) {
+          pendingBloodParticles.push(
+            ...createBloodSplatter(meleeHit.x, meleeHit.y + 45, 1),
+          );
+        }
       }
 
       if (newlyDefeatedCount > 0) {
@@ -546,6 +569,16 @@ function GameState({
         spawnedNumbers.length > 0
           ? [...steppedNumbers, ...spawnedNumbers]
           : steppedNumbers;
+
+      const steppedBlood = stepBloodParticles(
+        world.bloodParticles,
+        deltaTimeSec,
+        world.groundY,
+      );
+      world.bloodParticles =
+        pendingBloodParticles.length > 0
+          ? [...steppedBlood, ...pendingBloodParticles]
+          : steppedBlood;
 
       animationFrameId = requestAnimationFrame(stepFrame);
     };

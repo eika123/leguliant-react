@@ -38,6 +38,7 @@ import {
 import {
   drawAimGuide,
   drawArrows,
+  drawBloodParticles,
   drawDamageNumbers,
   drawEnemies,
   drawGround,
@@ -250,6 +251,7 @@ export function GameCanvas({
         drawAimGuide(ctx, aimOrigin, world.aimAngleRad);
       }
       drawArrows(ctx, sprites?.arrow, world.arrows);
+      drawBloodParticles(ctx, world.bloodParticles);
       drawDamageNumbers(ctx, world.damageNumbers);
 
       animationFrameId = requestAnimationFrame(renderFrame);

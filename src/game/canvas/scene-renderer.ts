@@ -7,6 +7,7 @@ import {
 import {
   ARROW_PHYSICS_CONFIG,
   type Arrow,
+  type BloodParticle,
   type DamageNumber,
   type FigureHitboxes,
 } from "../state/combat-simulation";
@@ -18,6 +19,7 @@ import {
   type EnemyType,
 } from "../state/enemies";
 import { STANDARD_ARROW_CONFIG } from "./archer-renderer";
+import { isHumanoidEnemyType, renderHumanoidEnemy } from "./enemy-renderer";
 
 const SCENE_STYLE_CONFIG = {
   groundColor: "#1d2b1f",
@@ -186,7 +188,7 @@ export function drawEnemies(
     ctx.fillStyle = SCENE_STYLE_CONFIG.enemyShadowColor;
     ctx.beginPath();
     ctx.ellipse(
-      centerX + swingOffsetX * 0.5,
+      centerX + (isHumanoidEnemyType(enemy.type) ? 0 : swingOffsetX * 0.5),
       groundY + 2,
       definition.widthPx *
         SCENE_STYLE_CONFIG.enemyShadowWidthRatio *
@@ -199,21 +201,25 @@ export function drawEnemies(
     ctx.fill();
     ctx.restore();
 
-    ctx.save();
-    ctx.globalAlpha = deathAlpha;
-    const pivotY = enemy.y + definition.heightPx;
-    ctx.translate(centerX + swingOffsetX, pivotY + bobY - easedFall * 8);
-    if (rockAngleRad !== 0) {
-      ctx.rotate(rockAngleRad);
+    if (isHumanoidEnemyType(enemy.type)) {
+      renderHumanoidEnemy(ctx, enemy, image, definition.attackDurationSec);
+    } else {
+      ctx.save();
+      ctx.globalAlpha = deathAlpha;
+      const pivotY = enemy.y + definition.heightPx;
+      ctx.translate(centerX + swingOffsetX, pivotY + bobY - easedFall * 8);
+      if (rockAngleRad !== 0) {
+        ctx.rotate(rockAngleRad);
+      }
+      ctx.drawImage(
+        image,
+        -definition.widthPx / 2,
+        -definition.heightPx,
+        definition.widthPx,
+        definition.heightPx,
+      );
+      ctx.restore();
     }
-    ctx.drawImage(
-      image,
-      -definition.widthPx / 2,
-      -definition.heightPx,
-      definition.widthPx,
-      definition.heightPx,
-    );
-    ctx.restore();
 
     drawEnemyHealthBar(ctx, enemy, definition.widthPx);
 
@@ -377,5 +383,60 @@ export function drawDamageNumbers(
     ctx.restore();
   }
 
+  ctx.restore();
+}
+
+/** Draws airborne blood droplets (stretched along velocity) and flattened ground stains. */
+export function drawBloodParticles(
+  ctx: CanvasRenderingContext2D,
+  particles: readonly BloodParticle[],
+): void {
+  if (particles.length === 0) return;
+
+  ctx.save();
+  for (const particle of particles) {
+    const progress =
+      particle.lifetimeSec > 0 ? particle.elapsedSec / particle.lifetimeSec : 1;
+    const fadeStart = SCENE_STYLE_CONFIG.damageFadeStartRatio;
+    const alpha =
+      progress <= fadeStart
+        ? 1
+        : Math.max(0, 1 - (progress - fadeStart) / (1 - fadeStart));
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = particle.color;
+    ctx.beginPath();
+
+    if (particle.isGrounded) {
+      ctx.ellipse(
+        particle.x,
+        particle.y,
+        particle.radiusPx * 1.8,
+        particle.radiusPx * 0.55,
+        0,
+        0,
+        Math.PI * 2,
+      );
+    } else {
+      const speed = Math.hypot(particle.velocityX, particle.velocityY);
+      const stretch = Math.min(2.2, 1 + speed / 260);
+      const angleRad = Math.atan2(particle.velocityY, particle.velocityX);
+      ctx.translate(particle.x, particle.y);
+      ctx.rotate(angleRad);
+      ctx.ellipse(
+        0,
+        0,
+        particle.radiusPx * stretch,
+        particle.radiusPx * 0.75,
+        0,
+        0,
+        Math.PI * 2,
+      );
+    }
+
+    ctx.fill();
+    ctx.restore();
+  }
   ctx.restore();
 }

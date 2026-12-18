@@ -87,6 +87,18 @@ export interface MeleeAttackState {
   hasDealtDamage: boolean;
 }
 
+export interface BloodParticle {
+  x: number;
+  y: number;
+  velocityX: number;
+  velocityY: number;
+  radiusPx: number;
+  color: string;
+  elapsedSec: number;
+  lifetimeSec: number;
+  isGrounded: boolean;
+}
+
 export interface GameWorldState {
   archerX: number;
   archerY: number;
@@ -97,6 +109,7 @@ export interface GameWorldState {
   enemies: Enemy[];
   arrows: Arrow[];
   damageNumbers: DamageNumber[];
+  bloodParticles: BloodParticle[];
   meleeAttack: MeleeAttackState;
   archerDeathElapsedSec: number;
   groundBuffs: GroundBuff[];
@@ -154,6 +167,21 @@ export const DAMAGE_NUMBER_CONFIG = {
 } as const;
 
 export const ARCHER_DEATH_DURATION_SEC = 0.55;
+
+export const BLOOD_SPLATTER_CONFIG = {
+  particleCount: 12,
+  gravityPxPerSec2: 680,
+  minSpeedPxPerSec: 95,
+  maxSpeedPxPerSec: 265,
+  upwardBiasSpeedPxPerSec: 110,
+  minRadiusPx: 2,
+  maxRadiusPx: 5,
+  minLifetimeSec: 0.45,
+  maxLifetimeSec: 0.9,
+  groundStainLifetimeSec: 1.4,
+  spreadAngleRad: 0.85,
+  colors: ["#991b1b", "#dc2626", "#7f1d1d", "#b91c1c"] as readonly string[],
+} as const;
 
 export const MELEE_ATTACK_CONFIG = {
   durationSec: 0.24,
@@ -596,6 +624,115 @@ export function detectMeleeHits(
     }
   }
   return hitIds;
+}
+
+/**
+ * Creates a directional burst of blood droplets spraying away from a melee impact.
+ * Accepts an optional `randomFn` for deterministic unit tests.
+ */
+export function createBloodSplatter(
+  originX: number,
+  originY: number,
+  sprayDirectionX: 1 | -1,
+  randomFn: () => number = Math.random,
+): BloodParticle[] {
+  const particles: BloodParticle[] = [];
+  const colors = BLOOD_SPLATTER_CONFIG.colors;
+
+  for (let index = 0; index < BLOOD_SPLATTER_CONFIG.particleCount; index++) {
+    const speed =
+      BLOOD_SPLATTER_CONFIG.minSpeedPxPerSec +
+      randomFn() *
+        (BLOOD_SPLATTER_CONFIG.maxSpeedPxPerSec -
+          BLOOD_SPLATTER_CONFIG.minSpeedPxPerSec);
+    const baseAngleRad = sprayDirectionX === 1 ? -0.35 : Math.PI + 0.35;
+    const angleRad =
+      baseAngleRad + (randomFn() * 2 - 1) * BLOOD_SPLATTER_CONFIG.spreadAngleRad;
+    const radiusPx =
+      BLOOD_SPLATTER_CONFIG.minRadiusPx +
+      randomFn() *
+        (BLOOD_SPLATTER_CONFIG.maxRadiusPx - BLOOD_SPLATTER_CONFIG.minRadiusPx);
+    const lifetimeSec =
+      BLOOD_SPLATTER_CONFIG.minLifetimeSec +
+      randomFn() *
+        (BLOOD_SPLATTER_CONFIG.maxLifetimeSec -
+          BLOOD_SPLATTER_CONFIG.minLifetimeSec);
+    const colorIndex = Math.min(
+      colors.length - 1,
+      Math.floor(randomFn() * colors.length),
+    );
+
+    particles.push({
+      x: originX + (randomFn() * 2 - 1) * 6,
+      y: originY + (randomFn() * 2 - 1) * 8,
+      velocityX: Math.cos(angleRad) * speed,
+      velocityY:
+        Math.sin(angleRad) * speed -
+        BLOOD_SPLATTER_CONFIG.upwardBiasSpeedPxPerSec * randomFn(),
+      radiusPx,
+      color: colors[colorIndex] ?? "#dc2626",
+      elapsedSec: 0,
+      lifetimeSec,
+      isGrounded: false,
+    });
+  }
+
+  return particles;
+}
+
+/**
+ * Advances blood splatter particles with gravity, flattening droplets into stains
+ * when they hit `groundY` and removing expired particles.
+ */
+export function stepBloodParticles(
+  particles: readonly BloodParticle[],
+  deltaTimeSec: number,
+  groundY: number,
+): BloodParticle[] {
+  const nextParticles: BloodParticle[] = [];
+
+  for (const particle of particles) {
+    const nextElapsedSec = particle.elapsedSec + deltaTimeSec;
+    if (nextElapsedSec >= particle.lifetimeSec) continue;
+
+    if (particle.isGrounded) {
+      nextParticles.push({ ...particle, elapsedSec: nextElapsedSec });
+      continue;
+    }
+
+    const nextVelocityY =
+      particle.velocityY +
+      BLOOD_SPLATTER_CONFIG.gravityPxPerSec2 * deltaTimeSec;
+    const nextX = particle.x + particle.velocityX * deltaTimeSec;
+    const nextY = particle.y + nextVelocityY * deltaTimeSec;
+
+    if (nextY >= groundY) {
+      nextParticles.push({
+        ...particle,
+        x: nextX,
+        y: groundY + 1,
+        velocityX: 0,
+        velocityY: 0,
+        elapsedSec: nextElapsedSec,
+        lifetimeSec: Math.max(
+          particle.lifetimeSec,
+          nextElapsedSec + BLOOD_SPLATTER_CONFIG.groundStainLifetimeSec,
+        ),
+        isGrounded: true,
+      });
+      continue;
+    }
+
+    nextParticles.push({
+      ...particle,
+      x: nextX,
+      y: nextY,
+      velocityY: nextVelocityY,
+      elapsedSec: nextElapsedSec,
+    });
+  }
+
+  return nextParticles;
 }
 
 /**

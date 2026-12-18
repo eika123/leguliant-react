@@ -1,13 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 200" width="160" height="200">
-  <!-- Jagged Tree-trunk Club -->
-  <path d="M28 82 L10 136 L26 142 L42 86 Z" fill="#4d321c" stroke="#29180b" stroke-width="2.5" />
-  <circle cx="18" cy="134" r="6" fill="#3f6212" />
-
-  <!-- Legs -->
-  <rect x="52" y="138" width="22" height="48" rx="6" fill="#4d5e3a" stroke="#28331d" stroke-width="2.5" />
-  <rect x="86" y="138" width="22" height="48" rx="6" fill="#4d5e3a" stroke="#28331d" stroke-width="2.5" />
-
-  <!-- Loincloth -->
+  <!-- Loincloth (legs, arms, and club rendered procedurally) -->
   <path d="M48 124 L112 124 L106 150 L54 150 Z" fill="#57534e" stroke="#292524" stroke-width="2.5" />
 
   <!-- Massive Mossy Torso -->
@@ -16,11 +8,7 @@
   <ellipse cx="96" cy="64" rx="14" ry="8" fill="#4d7c0f" opacity="0.8" />
   <ellipse cx="52" cy="76" rx="10" ry="6" fill="#4d7c0f" opacity="0.8" />
 
-  <!-- Arms -->
-  <path d="M44 68 L28 96" stroke="#6b7f4e" stroke-width="18" stroke-linecap="round" />
-  <path d="M116 68 L130 108" stroke="#4d5e3a" stroke-width="16" stroke-linecap="round" />
-
-  <!-- Head -->
+  <!-- Head (facing left) -->
   <circle cx="68" cy="44" r="22" fill="#6b7f4e" stroke="#28331d" stroke-width="3" />
   <path d="M46 36 Q62 28 78 36" fill="none" stroke="#28331d" stroke-width="4" stroke-linecap="round" />
   <circle cx="56" cy="42" r="3" fill="#f97316" />

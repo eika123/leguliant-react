@@ -27,7 +27,7 @@ export interface EnemyDefinition {
   maxHp: number;
   moveSpeedPxPerSec: number;
   stopDistancePx: number;
-  runCycleSpeed: number;
+  strideLengthPx: number;
   attackDamage: number;
   attackDurationSec: number;
   attackCooldownSec: number;
@@ -80,7 +80,7 @@ export const ENEMY_DEFINITIONS: Record<EnemyType, EnemyDefinition> = {
     maxHp: 100,
     moveSpeedPxPerSec: 65,
     stopDistancePx: 54,
-    runCycleSpeed: 1.8,
+    strideLengthPx: 76,
     attackDamage: 12,
     attackDurationSec: 0.36,
     attackCooldownSec: 1.15,
@@ -95,7 +95,7 @@ export const ENEMY_DEFINITIONS: Record<EnemyType, EnemyDefinition> = {
     maxHp: 120,
     moveSpeedPxPerSec: 85,
     stopDistancePx: 54,
-    runCycleSpeed: 2.2,
+    strideLengthPx: 78,
     attackDamage: 18,
     attackDurationSec: 0.3,
     attackCooldownSec: 0.9,
@@ -110,7 +110,7 @@ export const ENEMY_DEFINITIONS: Record<EnemyType, EnemyDefinition> = {
     maxHp: 220,
     moveSpeedPxPerSec: 40,
     stopDistancePx: 66,
-    runCycleSpeed: 1.2,
+    strideLengthPx: 104,
     attackDamage: 24,
     attackDurationSec: 0.5,
     attackCooldownSec: 1.65,
@@ -125,7 +125,7 @@ export const ENEMY_DEFINITIONS: Record<EnemyType, EnemyDefinition> = {
     maxHp: 240,
     moveSpeedPxPerSec: 36,
     stopDistancePx: 66,
-    runCycleSpeed: 1.1,
+    strideLengthPx: 104,
     attackDamage: 26,
     attackDurationSec: 0.52,
     attackCooldownSec: 1.75,
@@ -140,7 +140,7 @@ export const ENEMY_DEFINITIONS: Record<EnemyType, EnemyDefinition> = {
     maxHp: 60,
     moveSpeedPxPerSec: 95,
     stopDistancePx: 48,
-    runCycleSpeed: 2.8,
+    strideLengthPx: 64,
     attackDamage: 8,
     attackDurationSec: 0.25,
     attackCooldownSec: 0.85,
@@ -155,7 +155,7 @@ export const ENEMY_DEFINITIONS: Record<EnemyType, EnemyDefinition> = {
     maxHp: 75,
     moveSpeedPxPerSec: 105,
     stopDistancePx: 48,
-    runCycleSpeed: 3.0,
+    strideLengthPx: 64,
     attackDamage: 11,
     attackDurationSec: 0.24,
     attackCooldownSec: 0.8,
@@ -320,7 +320,7 @@ export function stepEnemy(
     x: enemy.x + direction * stepDistancePx,
     walkPhase: hasReachedStop
       ? 0
-      : (enemy.walkPhase + deltaTimeSec * definition.runCycleSpeed) % 1,
+      : (enemy.walkPhase + stepDistancePx / definition.strideLengthPx) % 1,
     state: hasReachedStop ? "attacking" : "running",
     isSwinging: false,
     attackElapsedSec: 0,

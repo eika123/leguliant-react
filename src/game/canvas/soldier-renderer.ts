@@ -13,6 +13,10 @@ export interface LegConfig {
   bootWidth: number;
   bootHeight: number;
   bootOffsetX: number;
+  outlineColor?: string;
+  bootOutlineColor?: string;
+  runningLegColor?: string;
+  runningBootColor?: string;
 }
 
 export interface SoldierRigConfig {
@@ -182,6 +186,8 @@ export const ELF_SOLDIER_RIG: SoldierRigConfig = {
     bootWidth: 13,
     bootHeight: 9.5,
     bootOffsetX: -3,
+    runningLegColor: LIMB_STYLE_CONFIG.farLegColor,
+    runningBootColor: LIMB_STYLE_CONFIG.farBootColor,
   },
   runHipRatio: svgRatio(58, 120),
   runThighLength: 26,
@@ -295,7 +301,7 @@ function drawBoot(
     ctx.rotate(bootAngleRad);
   }
   ctx.fillStyle = leg.bootColor;
-  ctx.strokeStyle = LIMB_STYLE_CONFIG.bootOutlineColor;
+  ctx.strokeStyle = leg.bootOutlineColor ?? LIMB_STYLE_CONFIG.bootOutlineColor;
   ctx.lineWidth = LIMB_STYLE_CONFIG.strokeWidthPx;
   ctx.beginPath();
   ctx.roundRect(
@@ -318,6 +324,7 @@ function drawStandingLeg(
 ): void {
   const thighLength = leg.length * LIMB_STYLE_CONFIG.standingThighRatio;
   const shinLength = leg.length * LIMB_STYLE_CONFIG.standingShinRatio;
+  const outlineColor = leg.outlineColor ?? LIMB_STYLE_CONFIG.legOutlineColor;
 
   const knee = drawLimbSegment(
     ctx,
@@ -327,7 +334,7 @@ function drawStandingLeg(
     thighLength,
     leg.width,
     leg.legColor,
-    LIMB_STYLE_CONFIG.legOutlineColor,
+    outlineColor,
   );
   const ankle = drawLimbSegment(
     ctx,
@@ -337,7 +344,7 @@ function drawStandingLeg(
     shinLength,
     leg.width * LIMB_STYLE_CONFIG.standingShinWidthRatio,
     leg.legColor,
-    LIMB_STYLE_CONFIG.legOutlineColor,
+    outlineColor,
   );
   drawBoot(ctx, ankle, 0, leg);
 }
@@ -357,6 +364,7 @@ function drawRunningLeg(
     rig.runShinLength,
     phase,
   );
+  const outlineColor = leg.outlineColor ?? LIMB_STYLE_CONFIG.legOutlineColor;
 
   drawLimbSegment(
     ctx,
@@ -366,7 +374,7 @@ function drawRunningLeg(
     rig.runThighLength,
     leg.width,
     leg.legColor,
-    LIMB_STYLE_CONFIG.legOutlineColor,
+    outlineColor,
   );
   drawLimbSegment(
     ctx,
@@ -376,7 +384,7 @@ function drawRunningLeg(
     rig.runShinLength,
     leg.width * LIMB_STYLE_CONFIG.runningShinWidthRatio,
     leg.legColor,
-    LIMB_STYLE_CONFIG.legOutlineColor,
+    outlineColor,
   );
   drawBoot(ctx, pose.ankle, pose.bootAngle, leg);
 }
@@ -386,6 +394,7 @@ function drawRunningLeg(
  * - When `isRunning` is false: preserves the standing sideways stance.
  * - When `isRunning` is true: uses 2-bone IK from a converged profile hip,
  *   drawing the darker far leg behind the lighter near leg so one crosses in front of the other.
+ * - Pass `facingDirection = -1` to mirror leg IK horizontally for left-facing soldiers.
  */
 export function drawSoldierLegs(
   ctx: CanvasRenderingContext2D,
@@ -395,7 +404,18 @@ export function drawSoldierLegs(
   runPhase = 0,
   isRunning = false,
   pelvisBobY = 0,
+  facingDirection: 1 | -1 = 1,
 ): void {
+  const isMirrored = facingDirection === -1;
+  const mirrorCenterX = x + rig.width * (isRunning ? rig.runHipRatio.x : 0.5);
+
+  ctx.save();
+  if (isMirrored) {
+    ctx.translate(mirrorCenterX, 0);
+    ctx.scale(-1, 1);
+    ctx.translate(-mirrorCenterX, 0);
+  }
+
   if (!isRunning) {
     drawStandingLeg(
       ctx,
@@ -409,6 +429,7 @@ export function drawSoldierLegs(
       y + rig.height * rig.frontLeg.hipRatio.y,
       rig.frontLeg,
     );
+    ctx.restore();
     return;
   }
 
@@ -420,14 +441,14 @@ export function drawSoldierLegs(
 
   const farLegStyle: LegConfig = {
     ...rig.frontLeg,
-    legColor: LIMB_STYLE_CONFIG.farLegColor,
-    bootColor: LIMB_STYLE_CONFIG.farBootColor,
+    legColor: rig.frontLeg.runningLegColor ?? rig.frontLeg.legColor,
+    bootColor: rig.frontLeg.runningBootColor ?? rig.frontLeg.bootColor,
     bootOffsetX: LIMB_STYLE_CONFIG.runningBootOffsetX,
   };
   const nearLegStyle: LegConfig = {
     ...rig.backLeg,
-    legColor: LIMB_STYLE_CONFIG.nearLegColor,
-    bootColor: LIMB_STYLE_CONFIG.nearBootColor,
+    legColor: rig.backLeg.runningLegColor ?? rig.backLeg.legColor,
+    bootColor: rig.backLeg.runningBootColor ?? rig.backLeg.bootColor,
     bootOffsetX: LIMB_STYLE_CONFIG.runningBootOffsetX,
   };
 
@@ -448,6 +469,7 @@ export function drawSoldierLegs(
     nearLegStyle,
     runPhase,
   );
+  ctx.restore();
 }
 
 /**

@@ -1,21 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 200" width="160" height="200">
-  <!-- Club (left/front hand) -->
-  <path d="M30 84 L12 132 L26 138 L44 88 Z" fill="#5c3a21" stroke="#2e1d10" stroke-width="2.5" stroke-linejoin="round" />
-
-  <!-- Hulking Legs -->
-  <rect x="52" y="138" width="22" height="48" rx="6" fill="#64748b" stroke="#334155" stroke-width="2.5" />
-  <rect x="86" y="138" width="22" height="48" rx="6" fill="#64748b" stroke="#334155" stroke-width="2.5" />
-
-  <!-- Loincloth -->
+  <!-- Loincloth (legs, arms, and club rendered procedurally) -->
   <path d="M48 124 L112 124 L106 150 L54 150 Z" fill="#78350f" stroke="#451a03" stroke-width="2.5" />
 
   <!-- Massive Torso -->
   <path d="M36 58 Q80 42 124 58 L114 132 L46 132 Z" fill="#94a3b8" stroke="#334155" stroke-width="3" stroke-linejoin="round" />
-
-  <!-- Front Arm -->
-  <path d="M44 68 L28 96" stroke="#94a3b8" stroke-width="18" stroke-linecap="round" />
-  <!-- Back Arm -->
-  <path d="M116 68 L130 108" stroke="#64748b" stroke-width="16" stroke-linecap="round" />
 
   <!-- Head & Heavy Brow (facing left) -->
   <circle cx="68" cy="44" r="22" fill="#94a3b8" stroke="#334155" stroke-width="3" />
