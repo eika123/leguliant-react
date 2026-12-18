@@ -14,6 +14,8 @@ import arrowSvg from "../../../icons/archer/arrow.svg";
 import orcGruntSvg from "../../../icons/monsters/orcs/orc-grunt.svg";
 import {
   ELF_ARCHER_RIG,
+  RECURVE_LONGBOW_CONFIG,
+  RUNNING_TORSO_SCALE_X,
   STANDARD_ARROW_CONFIG,
   getArcherFrontShoulder,
   getArrowSpawnPoint,
@@ -136,10 +138,18 @@ function createArrow(
   archerY: number,
   angle: number,
   chargePower: number,
+  torsoScaleX = 1,
 ): Arrow {
   const clampedPower = Math.max(0.05, Math.min(1, chargePower));
   const speed = 500 + clampedPower * 1640;
-  const spawn = getArrowSpawnPoint(archerX, archerY, angle);
+  const spawn = getArrowSpawnPoint(
+    archerX,
+    archerY,
+    angle,
+    ELF_ARCHER_RIG,
+    RECURVE_LONGBOW_CONFIG,
+    torsoScaleX,
+  );
 
   return {
     x: spawn.x,
@@ -208,9 +218,15 @@ export function GameCanvas({
 
   const mousePosRef = useCanvasMousePosition(canvasRef, width, height);
 
-  const getAimAngle = (currentArcherX: number) => {
+  const getAimAngle = (currentArcherX: number, currentMoveDir = moveDir) => {
     if (!mousePosRef.current) return -0.12;
-    const frontShoulder = getArcherFrontShoulder(currentArcherX, archerY);
+    const torsoScaleX = currentMoveDir !== 0 ? RUNNING_TORSO_SCALE_X : 1;
+    const frontShoulder = getArcherFrontShoulder(
+      currentArcherX,
+      archerY,
+      ELF_ARCHER_RIG,
+      torsoScaleX,
+    );
     return calculateAimAngle(
       frontShoulder.x,
       frontShoulder.y,
@@ -222,12 +238,14 @@ export function GameCanvas({
   if (phase === "charging") {
     chargePowerRef.current = power;
   } else if (prevPhaseRef.current === "charging" && phase === "released") {
+    const torsoScaleX = moveDir !== 0 ? RUNNING_TORSO_SCALE_X : 1;
     arrowsRef.current.push(
       createArrow(
         archerX,
         archerY,
-        getAimAngle(archerX),
+        getAimAngle(archerX, moveDir),
         chargePowerRef.current,
+        torsoScaleX,
       ),
     );
     chargePowerRef.current = 0;
@@ -299,7 +317,9 @@ export function GameCanvas({
       }
 
       const sprites = spritesRef.current;
-      const aimAngle = getAimAngle(currentArcherX);
+      const currentTorsoScaleX =
+        currentMoveDir !== 0 ? RUNNING_TORSO_SCALE_X : 1;
+      const aimAngle = getAimAngle(currentArcherX, currentMoveDir);
       if (sprites) {
         renderArcher({
           ctx,
@@ -351,6 +371,8 @@ export function GameCanvas({
       const currentFrontShoulder = getArcherFrontShoulder(
         currentArcherX,
         archerY,
+        ELF_ARCHER_RIG,
+        currentTorsoScaleX,
       );
       const aimOrigin = getBowPivot(currentFrontShoulder, aimAngle);
       ctx.save();

@@ -17,6 +17,7 @@ export interface LegConfig {
 export interface SoldierRigConfig {
   width: number;
   height: number;
+  spineCenterRatioX: number;
   backShoulderRatio: Point;
   frontShoulderRatio: Point;
   cloakAnchorRatio: Point;
@@ -38,11 +39,12 @@ export interface SoldierRigConfig {
 export const ELF_SOLDIER_RIG: SoldierRigConfig = {
   width: 112,
   height: 160,
-  backShoulderRatio: { x: 50 / 140, y: 70 / 200 },
-  frontShoulderRatio: { x: 66 / 140, y: 68 / 200 },
+  spineCenterRatioX: 58 / 140,
+  backShoulderRatio: { x: 43 / 140, y: 66 / 200 },
+  frontShoulderRatio: { x: 73 / 140, y: 66 / 200 },
   cloakAnchorRatio: { x: 52 / 140, y: 58 / 200 },
   hairAnchorRatio: { x: 44 / 140, y: 34 / 200 },
-  armColor: "#94a3b8",
+  armColor: "#3b8c40",
   armWidth: 6,
   backLeg: {
     hipRatio: { x: 48 / 140, y: 132 / 200 },
@@ -377,6 +379,217 @@ export function drawSoldierHair(
 /**
  * Renders the soldier's quiver on the back, clamping the upper cloak.
  */
+function drawLeatherStrap(
+  ctx: CanvasRenderingContext2D,
+  startX: number,
+  startY: number,
+  endX: number,
+  endY: number,
+): void {
+  ctx.save();
+  ctx.lineCap = "round";
+  ctx.strokeStyle = "#23140b";
+  ctx.lineWidth = 4.2;
+  ctx.beginPath();
+  ctx.moveTo(startX, startY);
+  ctx.lineTo(endX, endY);
+  ctx.stroke();
+  ctx.strokeStyle = "#4a2e1b";
+  ctx.lineWidth = 2.4;
+  ctx.stroke();
+  ctx.restore();
+}
+
+/**
+ * Renders the diagonal cross-body leather quiver strap over the vest/tunic
+ * when standing (so it remains visible even while the quiver sits under the hair).
+ */
+export function getSoldierShoulder(
+  x: number,
+  y: number,
+  shoulderRatio: Point,
+  rig: SoldierRigConfig,
+  torsoScaleX = 1,
+): Point {
+  const spineX = x + rig.width * rig.spineCenterRatioX;
+  const unscaledX = x + rig.width * shoulderRatio.x;
+  return {
+    x: spineX + (unscaledX - spineX) * torsoScaleX,
+    y: y + rig.height * shoulderRatio.y,
+  };
+}
+
+/**
+ * Draws a tapered capsule limb from `start` to `end` (thicker `startWidth`
+ * narrowing smoothly to `endWidth`), with rounded end caps and an outline.
+ */
+export function drawTaperedLimb(
+  ctx: CanvasRenderingContext2D,
+  start: Point,
+  end: Point,
+  startWidth: number,
+  endWidth: number,
+  fillColor: string,
+  strokeColor: string,
+  lineWidth = 1.5,
+): void {
+  const dx = end.x - start.x;
+  const dy = end.y - start.y;
+  const len = Math.hypot(dx, dy);
+  if (len < 0.001) return;
+
+  const angle = Math.atan2(dy, dx);
+  const r0 = startWidth / 2;
+  const r1 = endWidth / 2;
+
+  ctx.save();
+  ctx.translate(start.x, start.y);
+  ctx.rotate(angle);
+  ctx.fillStyle = fillColor;
+  ctx.strokeStyle = strokeColor;
+  ctx.lineWidth = lineWidth;
+  ctx.lineJoin = "round";
+  ctx.beginPath();
+  ctx.arc(0, 0, r0, Math.PI / 2, (3 * Math.PI) / 2);
+  ctx.lineTo(len, -r1);
+  ctx.arc(len, 0, r1, -Math.PI / 2, Math.PI / 2);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}
+
+/**
+ * Draws a leather bracer covering the lower portion of a forearm (`t0..t1`).
+ */
+export function drawBracer(
+  ctx: CanvasRenderingContext2D,
+  elbow: Point,
+  wrist: Point,
+  elbowWidth: number,
+  wristWidth: number,
+  fillColor: string,
+  strokeColor: string,
+  t0 = 0.35,
+  t1 = 0.9,
+): void {
+  const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+  const start: Point = {
+    x: lerp(elbow.x, wrist.x, t0),
+    y: lerp(elbow.y, wrist.y, t0),
+  };
+  const end: Point = {
+    x: lerp(elbow.x, wrist.x, t1),
+    y: lerp(elbow.y, wrist.y, t1),
+  };
+  drawTaperedLimb(
+    ctx,
+    start,
+    end,
+    lerp(elbowWidth, wristWidth, t0) + 0.8,
+    lerp(elbowWidth, wristWidth, t1) + 0.8,
+    fillColor,
+    strokeColor,
+    1.3,
+  );
+}
+
+/**
+ * Draws an egg-shaped shoulder cap matching the vest/mantle.
+ * Only strokes the outer curve (`side`) so the inner edge blends smoothly into the torso.
+ */
+export function drawShoulderCap(
+  ctx: CanvasRenderingContext2D,
+  shoulder: Point,
+  angle: number,
+  side: "back" | "front",
+  fillColor = "#7c8798",
+  strokeColor = "#334155",
+): void {
+  const dir = side === "back" ? -1 : 1;
+
+  ctx.save();
+  ctx.translate(shoulder.x, shoulder.y);
+  ctx.rotate(angle);
+
+  // Egg silhouette: wider/fuller on the outer upper curve, tapered softly inward
+  ctx.beginPath();
+  ctx.moveTo(0, -6.2);
+  ctx.bezierCurveTo(
+    dir * 5.6,
+    -5.8,
+    dir * 6.4,
+    2.4,
+    dir * 2.2,
+    6.4,
+  );
+  ctx.bezierCurveTo(
+    -dir * 2.8,
+    6.0,
+    -dir * 4.4,
+    1.0,
+    -dir * 2.6,
+    -4.8,
+  );
+  ctx.closePath();
+  ctx.fillStyle = fillColor;
+  ctx.fill();
+
+  // Stroke only the outer edge away from the torso
+  ctx.beginPath();
+  ctx.moveTo(0, -6.2);
+  ctx.bezierCurveTo(
+    dir * 5.6,
+    -5.8,
+    dir * 6.4,
+    2.4,
+    dir * 2.2,
+    6.4,
+  );
+  ctx.strokeStyle = strokeColor;
+  ctx.lineWidth = 1.6;
+  ctx.lineCap = "round";
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+/**
+ * Draws a small skin-toned hand circle.
+ */
+export function drawHand(
+  ctx: CanvasRenderingContext2D,
+  pos: Point,
+  radius = 3.1,
+  fillColor = "#f5cfa0",
+  strokeColor = "#4a3525",
+): void {
+  ctx.save();
+  ctx.fillStyle = fillColor;
+  ctx.strokeStyle = strokeColor;
+  ctx.lineWidth = 1.3;
+  ctx.beginPath();
+  ctx.arc(pos.x, pos.y, radius, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}
+
+export function drawSoldierQuiverStrap(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  rig: SoldierRigConfig,
+): void {
+  drawLeatherStrap(
+    ctx,
+    x + rig.width * (45 / 140),
+    y + rig.height * (61 / 200),
+    x + rig.width * (71 / 140),
+    y + rig.height * (108 / 200),
+  );
+}
+
 export function drawSoldierQuiver(
   ctx: CanvasRenderingContext2D,
   quiverImg: HTMLImageElement,
@@ -393,29 +606,20 @@ export function drawSoldierQuiver(
   }
 
   // Leather shoulder strap visually pinning the upper cloak to the elf's back/shoulder
-  const strapStartX = x + rig.width * (45 / 140);
-  const strapStartY = y + rig.height * (84 / 200);
-  const strapEndX = x + rig.width * (60 / 140);
-  const strapEndY = y + rig.height * (62 / 200);
-  ctx.save();
-  ctx.lineCap = "round";
-  ctx.strokeStyle = "#23140b";
-  ctx.lineWidth = 4.2;
-  ctx.beginPath();
-  ctx.moveTo(strapStartX, strapStartY);
-  ctx.lineTo(strapEndX, strapEndY);
-  ctx.stroke();
-  ctx.strokeStyle = "#4a2e1b";
-  ctx.lineWidth = 2.4;
-  ctx.stroke();
-  ctx.restore();
+  drawLeatherStrap(
+    ctx,
+    x + rig.width * (44 / 140),
+    y + rig.height * (82 / 200),
+    x + rig.width * (60 / 140),
+    y + rig.height * (62 / 200),
+  );
 
-  // Slope diagonally across the back (-0.28 rad + SVG's -16 deg = ~-32 deg) so arrows stay clear of face
+  // Keep the '\' slant and tilt further back when running (net ~ -26 deg after runLean)
   const anchorX = x + rig.width * (44 / 140);
-  const anchorY = y + rig.height * (86 / 200);
+  const anchorY = y + rig.height * (82 / 200);
   ctx.save();
   ctx.translate(anchorX, anchorY);
-  ctx.rotate(-0.28);
+  ctx.rotate(-0.15);
   ctx.drawImage(
     quiverImg,
     -rig.width * (36 / 140),
@@ -485,9 +689,9 @@ export function drawSoldierBody(
     destHeadY,
   );
 
-  // 2. Upper torso (belt & above, narrowed around spine/head center 58/140)
-  const torsoCenterX = x + rig.width * (58 / 140);
-  const torsoAnchorOffsetX = -rig.width * (58 / 140);
+  // 2. Upper torso (belt & above, narrowed around spine/head center)
+  const torsoCenterX = x + rig.width * rig.spineCenterRatioX;
+  const torsoAnchorOffsetX = -rig.width * rig.spineCenterRatioX;
   ctx.save();
   ctx.translate(torsoCenterX, y + destHeadY);
   ctx.scale(torsoScaleX, 1);

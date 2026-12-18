@@ -1,16 +1,24 @@
-import { samplePelvisBob } from "./run-cycle";
+import { samplePelvisBob, solveTwoBoneIK } from "./run-cycle";
 import {
   ELF_SOLDIER_RIG,
+  drawBracer,
+  drawHand,
+  drawShoulderCap,
   drawSoldierBody,
   drawSoldierCloak,
   drawSoldierHair,
   drawSoldierLegs,
   drawSoldierQuiver,
+  drawSoldierQuiverStrap,
+  drawTaperedLimb,
+  getSoldierShoulder,
   type Point,
   type SoldierRigConfig,
 } from "./soldier-renderer";
 
 export type { Point };
+
+export const RUNNING_TORSO_SCALE_X = 0.64;
 
 export interface ArcherRigConfig extends SoldierRigConfig {
   frontArmLength: number;
@@ -38,8 +46,12 @@ export interface ArrowSpriteConfig {
 export const ELF_ARCHER_RIG: ArcherRigConfig = {
   ...ELF_SOLDIER_RIG,
   frontArmLength: 23,
-  maxPullback: 14,
+  maxPullback: 1.4 * 26,
 };
+
+const FRONT_UPPER_ARM_LEN = 14.5;
+const FRONT_FOREARM_LEN = 12.5;
+const BACK_FOREARM_PROJ_LEN = 16.0;
 
 export const RECURVE_LONGBOW_CONFIG: BowConfig = {
   width: 32,
@@ -49,13 +61,13 @@ export const RECURVE_LONGBOW_CONFIG: BowConfig = {
   stringX: 8 - 21.6,
   stringTopY: 4.8 - 49.6,
   stringBottomY: 115.2 - 49.6,
-  arrowTipOffset: 28,
+  arrowTipOffset: 54,
   stringColor: "#e2e8f0",
 };
 
 export const STANDARD_ARROW_CONFIG: ArrowSpriteConfig = {
-  width: 48,
-  height: 15,
+  width: 74,
+  height: 9,
   nockOffsetFromTail: 6,
 };
 
@@ -63,11 +75,9 @@ export function getArcherFrontShoulder(
   x: number,
   y: number,
   rig: ArcherRigConfig = ELF_ARCHER_RIG,
+  torsoScaleX = 1,
 ): Point {
-  return {
-    x: x + rig.width * rig.frontShoulderRatio.x,
-    y: y + rig.height * rig.frontShoulderRatio.y,
-  };
+  return getSoldierShoulder(x, y, rig.frontShoulderRatio, rig, torsoScaleX);
 }
 
 export function getBowPivot(
@@ -87,8 +97,14 @@ export function getArrowSpawnPoint(
   aimAngle: number,
   rig: ArcherRigConfig = ELF_ARCHER_RIG,
   bow: BowConfig = RECURVE_LONGBOW_CONFIG,
+  torsoScaleX = 1,
 ): Point {
-  const frontShoulder = getArcherFrontShoulder(archerX, archerY, rig);
+  const frontShoulder = getArcherFrontShoulder(
+    archerX,
+    archerY,
+    rig,
+    torsoScaleX,
+  );
   const bowPivot = getBowPivot(frontShoulder, aimAngle, rig);
   return {
     x: bowPivot.x + Math.cos(aimAngle) * bow.arrowTipOffset,
@@ -116,8 +132,7 @@ export interface RenderArcherParams {
   arrow?: ArrowSpriteConfig;
 }
 
-export function drawArcherBowArms(
-  ctx: CanvasRenderingContext2D,
+function getArmGeometry(
   rig: ArcherRigConfig,
   bow: BowConfig,
   arrow: ArrowSpriteConfig,
@@ -125,45 +140,100 @@ export function drawArcherBowArms(
   aimAngle: number,
   x: number,
   y: number,
-): {
-  nockLocalX: number;
-  bowPivot: Point;
-} {
-  const backShoulderX = x + rig.width * rig.backShoulderRatio.x;
-  const backShoulderY = y + rig.height * rig.backShoulderRatio.y;
-  const frontShoulder = getArcherFrontShoulder(x, y, rig);
+  torsoScaleX: number,
+) {
+  const backShoulder = getSoldierShoulder(
+    x,
+    y,
+    rig.backShoulderRatio,
+    rig,
+    torsoScaleX,
+  );
+  const frontShoulder = getArcherFrontShoulder(x, y, rig, torsoScaleX);
   const bowPivot = getBowPivot(frontShoulder, aimAngle, rig);
-
-  // Nock point where the drawing hand meets the arrow tail
   const nockLocalX =
     bow.arrowTipOffset - arrow.width + arrow.nockOffsetFromTail - drawPullback;
-  const nockX = bowPivot.x + Math.cos(aimAngle) * nockLocalX;
-  const nockY = bowPivot.y + Math.sin(aimAngle) * nockLocalX;
-  const elbowX =
-    (backShoulderX + nockX) / 2 - 8 - (drawPullback / rig.maxPullback) * 6;
-  const elbowY = (backShoulderY + nockY) / 2 + 8;
+  const nock: Point = {
+    x: bowPivot.x + Math.cos(aimAngle) * nockLocalX,
+    y: bowPivot.y + Math.sin(aimAngle) * nockLocalX,
+  };
+  return { backShoulder, frontShoulder, bowPivot, nockLocalX, nock };
+}
 
-  ctx.save();
-  ctx.strokeStyle = rig.armColor;
-  ctx.lineWidth = rig.armWidth;
-  ctx.lineCap = "round";
-  ctx.lineJoin = "round";
+/**
+ * Draws the far/front bow arm (rendered behind the bow grip) using invariant
+ * 2-bone IK lengths so the upper arm and forearm never stretch or shrink.
+ */
+function drawFrontBowArm(
+  ctx: CanvasRenderingContext2D,
+  frontShoulder: Point,
+  bowPivot: Point,
+  aimAngle: number,
+): void {
+  const { knee: elbow, ankle: wrist } = solveTwoBoneIK(
+    frontShoulder,
+    bowPivot,
+    FRONT_UPPER_ARM_LEN,
+    FRONT_FOREARM_LEN,
+    1,
+  );
 
-  // Back arm (drawing the bowstring)
-  ctx.beginPath();
-  ctx.moveTo(backShoulderX, backShoulderY);
-  ctx.lineTo(elbowX, elbowY);
-  ctx.lineTo(nockX, nockY);
-  ctx.stroke();
+  drawTaperedLimb(ctx, frontShoulder, elbow, 8.4, 6.2, "#2f7034", "#1b4d1e");
+  drawShoulderCap(
+    ctx,
+    frontShoulder,
+    aimAngle * 0.2,
+    "front",
+    "#6c7788",
+    "#334155",
+  );
+  drawTaperedLimb(ctx, elbow, wrist, 6.0, 4.5, "#367d3b", "#1b4d1e");
+  drawBracer(ctx, elbow, wrist, 6.0, 4.5, "#4a2e1b", "#2e1d10");
+  drawHand(ctx, wrist, 3.0);
+}
 
-  // Front arm (holding the bow)
-  ctx.beginPath();
-  ctx.moveTo(frontShoulder.x, frontShoulder.y);
-  ctx.lineTo(bowPivot.x, bowPivot.y);
-  ctx.stroke();
-  ctx.restore();
+/**
+ * Draws the near/back drawing arm aligned nearly horizontally with the arrow line
+ * (matching real 3D archery draw projected into 2D): the forearm keeps a near-constant
+ * length pointing along the bowstring force while the upper arm foreshortens and
+ * sweeps horizontally back behind the shoulder.
+ */
+function drawBackDrawArm(
+  ctx: CanvasRenderingContext2D,
+  backShoulder: Point,
+  nock: Point,
+  aimAngle: number,
+  drawRatio: number,
+): void {
+  // Small perpendicular offset keeps the elbow readable in 2D while staying nearly level with the force
+  const elbowOffset = 5.0 - drawRatio * 1.5;
+  const elbow: Point = {
+    x:
+      nock.x -
+      Math.cos(aimAngle) * BACK_FOREARM_PROJ_LEN -
+      Math.sin(aimAngle) * elbowOffset,
+    y:
+      nock.y -
+      Math.sin(aimAngle) * BACK_FOREARM_PROJ_LEN +
+      Math.cos(aimAngle) * elbowOffset,
+  };
+  const upperAngle = Math.atan2(
+    elbow.y - backShoulder.y,
+    elbow.x - backShoulder.x,
+  );
 
-  return { nockLocalX, bowPivot };
+  drawTaperedLimb(ctx, backShoulder, elbow, 8.6, 6.2, "#3b8c40", "#1b4d1e");
+  drawShoulderCap(
+    ctx,
+    backShoulder,
+    upperAngle * 0.12,
+    "back",
+    "#7c8798",
+    "#334155",
+  );
+  drawTaperedLimb(ctx, elbow, nock, 6.2, 4.6, "#449c49", "#1b4d1e");
+  drawBracer(ctx, elbow, nock, 6.2, 4.6, "#5c3a21", "#2e1d10");
+  drawHand(ctx, nock, 3.1);
 }
 
 export function animateBowDraw(
@@ -189,7 +259,7 @@ export function animateBowDraw(
     Math.max(0, bottomLen * bottomLen - pullback * pullback),
   );
   const bowScaleY = (bentTopDist + bentBottomDist) / (topLen + bottomLen);
-  const bowScaleX = 1 + (1 - bowScaleY) * 3.5;
+  const bowScaleX = 1 + (1 - bowScaleY) * 3.0;
 
   const bentStringX = bow.stringX * bowScaleX;
   const bentTopY = bow.stringTopY * bowScaleY;
@@ -269,7 +339,7 @@ export function renderArcher({
     ctx.translate(-centerX, -centerY);
   }
 
-  const bodyScaleX = isMoving ? 0.64 : 1;
+  const bodyScaleX = isMoving ? RUNNING_TORSO_SCALE_X : 1;
   if (cloakImg) {
     drawSoldierCloak(
       ctx,
@@ -293,23 +363,30 @@ export function renderArcher({
     drawSoldierHair(ctx, hairImg, x, y, rig, walkPhase, isMoving, backpedaling);
   }
   drawSoldierBody(ctx, bodyImg, x, y, rig, bodyScaleX, walkPhase);
+  // When standing, draw the cross-body strap over the vest while the quiver body stays under the hair
+  if (quiverImg && !isMoving) {
+    drawSoldierQuiverStrap(ctx, x, y, rig);
+  }
   // When running, bring the sloped quiver out on top clamping the upper cloak
   if (quiverImg && isMoving) {
     drawSoldierQuiver(ctx, quiverImg, x, y, rig, true);
   }
 
   const effectiveAimAngle = facingLeft ? -0.12 : aimAngle;
-  const { nockLocalX, bowPivot } = drawArcherBowArms(
-    ctx,
-    rig,
-    bow,
-    arrow,
-    drawPullback,
-    effectiveAimAngle,
-    x,
-    y,
-  );
+  const { backShoulder, frontShoulder, bowPivot, nockLocalX, nock } =
+    getArmGeometry(
+      rig,
+      bow,
+      arrow,
+      drawPullback,
+      effectiveAimAngle,
+      x,
+      y,
+      bodyScaleX,
+    );
 
+  // Layer order: front arm (behind bow grip) → bow/string/arrow → back arm (hand over arrow tail)
+  drawFrontBowArm(ctx, frontShoulder, bowPivot, effectiveAimAngle);
   animateBowDraw(
     ctx,
     bow,
@@ -320,6 +397,13 @@ export function renderArcher({
     effectiveAimAngle,
     nockLocalX,
     drawPullback,
+  );
+  drawBackDrawArm(
+    ctx,
+    backShoulder,
+    nock,
+    effectiveAimAngle,
+    drawPullback / rig.maxPullback,
   );
   ctx.restore();
 }

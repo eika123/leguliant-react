@@ -1,13 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 200" width="140" height="200">
-  <!-- Arrows peeking out of the quiver -->
-  <line x1="25" y1="42" x2="31" y2="59" stroke="#e2e8f0" stroke-width="2.4" stroke-linecap="round" />
-  <path d="M23 44 L27 40 L29 45 L25 48 Z" fill="#e2e8f0" stroke="#334155" stroke-width="0.9" stroke-linejoin="round" />
-  <line x1="31" y1="39" x2="36" y2="57" stroke="#e2e8f0" stroke-width="2.4" stroke-linecap="round" />
-  <path d="M29 41 L33 37 L35 42 L31 45 Z" fill="#2e7d32" opacity="0.85" stroke="#334155" stroke-width="0.9" stroke-linejoin="round" />
-  <line x1="37" y1="43" x2="40" y2="56" stroke="#cbd5e1" stroke-width="2.2" stroke-linecap="round" />
-
-  <!-- Quiver body (rotated -16 deg around 36,80) -->
+  <!-- Quiver & arrows grouped together with original '\' slant (top/arrows back-left away from face) -->
   <g transform="rotate(-16 36 80)">
+    <!-- Arrows peeking out of the quiver opening -->
+    <line x1="33" y1="42" x2="33" y2="56" stroke="#e2e8f0" stroke-width="2.4" stroke-linecap="round" />
+    <path d="M30 43 L33 38 L36 43 L33 46 Z" fill="#e2e8f0" stroke="#334155" stroke-width="0.9" stroke-linejoin="round" />
+    <line x1="37" y1="40" x2="37" y2="56" stroke="#e2e8f0" stroke-width="2.4" stroke-linecap="round" />
+    <path d="M34 41 L37 36 L40 41 L37 44 Z" fill="#2e7d32" opacity="0.85" stroke="#334155" stroke-width="0.9" stroke-linejoin="round" />
+    <line x1="41" y1="44" x2="41" y2="56" stroke="#cbd5e1" stroke-width="2.2" stroke-linecap="round" />
+
+    <!-- Quiver body -->
     <rect x="30" y="54" width="14" height="52" rx="4" fill="#6b442a" stroke="#3b2214" stroke-width="2.5" />
     <!-- Dark rim/opening -->
     <rect x="29" y="53" width="16" height="6" rx="2.5" fill="#3b2214" stroke="#23140b" stroke-width="1.5" />

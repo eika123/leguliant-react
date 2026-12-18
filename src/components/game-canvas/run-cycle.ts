@@ -104,13 +104,15 @@ export function samplePelvisBob(t: number): number {
 
 /**
  * Solves 2-bone analytical Inverse Kinematics (Law of Cosines) in canvas
- * coordinates (+x forward, +y down), enforcing a forward-bending human knee.
+ * coordinates (+x forward, +y down).
+ * `bendSign = -1` (default) bends knees forward (+x); `+1` bends elbows down/outward.
  */
 export function solveTwoBoneIK(
   hip: Point,
   target: Point,
   thighLen: number,
   shinLen: number,
+  bendSign: -1 | 1 = -1,
 ): LegIKSolution {
   const dx = target.x - hip.x;
   const dy = target.y - hip.y;
@@ -125,8 +127,7 @@ export function solveTwoBoneIK(
     (2 * thighLen * dist);
   const alpha = Math.acos(Math.max(-1, Math.min(1, cosAlpha)));
 
-  // Subtracting alpha bends the knee toward +x (forward in the running direction)
-  const thighFromX = baseAngle - alpha;
+  const thighFromX = baseAngle + bendSign * alpha;
   const knee: Point = {
     x: hip.x + Math.cos(thighFromX) * thighLen,
     y: hip.y + Math.sin(thighFromX) * thighLen,

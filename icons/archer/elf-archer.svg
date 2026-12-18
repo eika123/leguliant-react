@@ -1,9 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 200" width="140" height="200">
-  <!-- Green Tunic (sloped shoulders, long skirt covering upper thighs) -->
-  <path d="M43 63 Q58 55, 74 63 L79 138 L39 138 Z" fill="#2e7d32" stroke="#1b4d1e" stroke-width="2.5" stroke-linejoin="round" />
+  <!-- Green Tunic (V-tapered waist, long skirt covering upper thighs) -->
+  <path d="M42 66 Q45 58, 58 58 Q71 58, 74 66 L73 108 L79 138 L39 138 L44 108 Z" fill="#2e7d32" stroke="#1b4d1e" stroke-width="2.5" stroke-linejoin="round" />
 
-  <!-- Grey-ish Ranger Vest / Mantle (tapered, non-boxy shoulders) -->
-  <path d="M42 62 Q58 54, 75 62 L76 96 L58 104 L41 96 Z" fill="#7c8798" stroke="#334155" stroke-width="2.5" stroke-linejoin="round" />
+  <!-- Subtle Neck (tucked cleanly under head and behind collar V-dip) -->
+  <rect x="52" y="49" width="12" height="11" rx="3" fill="#f5cfa0" stroke="#4a3525" stroke-width="2" />
+
+  <!-- Grey-ish Ranger Vest / Mantle (distinct outer shoulders tapering toward waist) -->
+  <path d="M39 67 Q41 57, 52 57 Q58 61, 64 57 Q75 57, 77 67 L72 95 L58 104 L44 95 Z" fill="#7c8798" stroke="#334155" stroke-width="2.5" stroke-linejoin="round" />
   <!-- Belt -->
   <rect x="38" y="108" width="42" height="7" rx="2" fill="#5c3a21" stroke="#2e1d10" stroke-width="2" />
 
