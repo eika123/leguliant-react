@@ -1,10 +1,21 @@
 import { describe, expect, test } from "bun:test";
 import {
+  BACK_FOREARM_LEN,
+  BACK_UPPER_ARM_LEN,
+  ELF_ARCHER_RIG,
+  RECURVE_LONGBOW_CONFIG,
+  STANDARD_ARROW_CONFIG,
+  getBowPivot,
+  getUpperBodyAimTilt,
+  solveBackDrawArm,
+} from "./archer-renderer";
+import {
   computeRunLegPose,
   sampleFootTrajectory,
   samplePelvisBob,
   solveTwoBoneIK,
 } from "./run-cycle";
+import { getSoldierShoulder } from "./soldier-renderer";
 
 const HIP = { x: 100, y: 200 };
 const THIGH_LEN = 26;
@@ -127,5 +138,56 @@ describe("run-cycle kinematics", () => {
     expect(Number.isFinite(far.ankle.y)).toBe(true);
     expect(Number.isFinite(far.thighAngle)).toBe(true);
     expect(Number.isFinite(far.shinAngle)).toBe(true);
+  });
+
+  test("back arm never exceeds physical limb lengths across all aim angles and draw ratios", () => {
+    const backShoulder = getSoldierShoulder(
+      24,
+      266,
+      ELF_ARCHER_RIG.backShoulderRatio,
+      ELF_ARCHER_RIG,
+    );
+    const frontShoulder = getSoldierShoulder(
+      24,
+      266,
+      ELF_ARCHER_RIG.frontShoulderRatio,
+      ELF_ARCHER_RIG,
+    );
+
+    for (let deg = -90; deg <= 60; deg += 15) {
+      const worldAim = (deg * Math.PI) / 180;
+      const localAim = worldAim - getUpperBodyAimTilt(worldAim);
+      for (const drawRatio of [0, 0.25, 0.5, 0.75, 1]) {
+        const bowPivot = getBowPivot(
+          frontShoulder,
+          localAim,
+          ELF_ARCHER_RIG,
+          drawRatio,
+        );
+        const nockLocalX =
+          RECURVE_LONGBOW_CONFIG.arrowTipOffset -
+          STANDARD_ARROW_CONFIG.width +
+          STANDARD_ARROW_CONFIG.nockOffsetFromTail -
+          drawRatio * ELF_ARCHER_RIG.maxPullback;
+        const nock = {
+          x: bowPivot.x + Math.cos(localAim) * nockLocalX,
+          y: bowPivot.y + Math.sin(localAim) * nockLocalX,
+        };
+        const { elbow, hand } = solveBackDrawArm(
+          backShoulder,
+          nock,
+          localAim,
+          drawRatio,
+        );
+        const upperLen = Math.hypot(
+          elbow.x - backShoulder.x,
+          elbow.y - backShoulder.y,
+        );
+        const forearmLen = Math.hypot(hand.x - elbow.x, hand.y - elbow.y);
+
+        expect(upperLen).toBeLessThanOrEqual(BACK_UPPER_ARM_LEN + 0.05);
+        expect(forearmLen).toBeLessThanOrEqual(BACK_FOREARM_LEN + 0.05);
+      }
+    }
   });
 });

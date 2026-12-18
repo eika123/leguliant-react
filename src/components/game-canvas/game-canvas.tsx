@@ -149,6 +149,7 @@ function createArrow(
     ELF_ARCHER_RIG,
     RECURVE_LONGBOW_CONFIG,
     torsoScaleX,
+    clampedPower,
   );
 
   return {
