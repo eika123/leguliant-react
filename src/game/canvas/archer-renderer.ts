@@ -166,6 +166,7 @@ export const ELF_ARCHER_RIG: ArcherRigConfig = {
   maxPullback: 1.4 * 26,
 };
 
+/** Computes the subtle waist lean (radians) toward `aimAngleRad`, bounded to ergonomic limits. */
 export function getUpperBodyAimTilt(aimAngleRad: number): number {
   return limitToRange(
     aimAngleRad * UPPER_BODY_TILT_CONFIG.aimScale,
@@ -221,6 +222,7 @@ export const STANDARD_ARROW_CONFIG: ArrowSpriteConfig = {
   nockOffsetFromTail: 6,
 };
 
+/** Returns the world-space position of the archer's front (bow-holding) shoulder joint. */
 export function getArcherFrontShoulder(
   x: number,
   y: number,
@@ -230,6 +232,7 @@ export function getArcherFrontShoulder(
   return getSoldierShoulder(x, y, rig.frontShoulderRatio, rig, torsoScaleX);
 }
 
+/** Returns the world-space position of the bow grip based on front shoulder, aim angle, and draw ratio. */
 export function getBowPivot(
   frontShoulder: Point,
   aimAngleRad: number,
@@ -243,6 +246,10 @@ export function getBowPivot(
   };
 }
 
+/**
+ * Computes the world-space position of the arrow tip at spawn,
+ * accounting for upper-body waist tilt and running torso narrowing.
+ */
 export function getArrowSpawnPoint(
   archerX: number,
   archerY: number,
@@ -272,6 +279,7 @@ export function getArrowSpawnPoint(
   return rotatePointAround(localTip, waistPivot, torsoTiltRad);
 }
 
+/** Computes both shoulder joints, bow pivot, and nock coordinates in local upper-body space. */
 export function getArmGeometry(
   rig: ArcherRigConfig,
   bow: BowConfig,
@@ -301,6 +309,10 @@ export function getArmGeometry(
   return { backShoulder, frontShoulder, bowPivot, nockLocalX, nock };
 }
 
+/**
+ * Computes bowstring pullback, vertical limb compression, and horizontal tip bend
+ * by treating the fixed-length bowstring halves as right triangles.
+ */
 export function computeBowDrawGeometry(
   bow: BowConfig,
   nockLocalX: number,
@@ -672,6 +684,7 @@ function drawVectorBow(
   drawElvenLongbow(ctx, bow, drawGeometry);
 }
 
+/** Draws the bow (vector or raster fallback), flexed bowstring, and nocked arrow rotated to `aimAngleRad`. */
 export function animateBowDraw(
   ctx: CanvasRenderingContext2D,
   bow: BowConfig,

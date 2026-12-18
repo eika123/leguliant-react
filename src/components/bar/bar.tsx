@@ -12,6 +12,7 @@ export interface BarProps {
   className?: string;
 }
 
+/** Accessible horizontal or vertical progress bar filled proportionally to `value / max`. */
 export function Bar({
   value,
   max = 1,

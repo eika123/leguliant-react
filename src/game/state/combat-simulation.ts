@@ -91,10 +91,12 @@ export const WALK_PHASE_CONFIG = {
   fallbackCyclesPerSec: 2.3,
 } as const;
 
+/** Returns the vertical Y coordinate of the ground line for a canvas height in pixels. */
 export function getGroundY(canvasHeightPx: number): number {
   return canvasHeightPx - GROUND_HEIGHT_PX;
 }
 
+/** Returns the archer sprite's top-left Y coordinate so its feet rest slightly into the ground. */
 export function getArcherPositionY(
   groundY: number,
   rigHeightPx: number,
@@ -102,6 +104,7 @@ export function getArcherPositionY(
   return groundY - rigHeightPx + SPRITE_GROUND_OVERLAP_PX;
 }
 
+/** Returns the orc target's top-left position anchored near the right edge of the stage. */
 export function getOrcPosition(canvasWidthPx: number, groundY: number): Point {
   return {
     x: canvasWidthPx - ORC_CONFIG.width - ORC_CONFIG.rightMarginPx,
@@ -109,6 +112,7 @@ export function getOrcPosition(canvasWidthPx: number, groundY: number): Point {
   };
 }
 
+/** Computes head and body collision rectangles for a standing character sprite. */
 export function getFigureHitboxes(
   x: number,
   y: number,
@@ -132,6 +136,7 @@ export function getFigureHitboxes(
   };
 }
 
+/** Returns `true` when `point` lies on or inside `hitbox`. */
 export function isPointInHitbox(point: Point, hitbox: Hitbox): boolean {
   return (
     point.x >= hitbox.x &&
@@ -141,6 +146,7 @@ export function isPointInHitbox(point: Point, hitbox: Hitbox): boolean {
   );
 }
 
+/** Returns the struck hit zone (`"head"` checked before `"body"`), or `null` on a miss. */
 export function detectArrowHitZone(
   arrowPoint: Point,
   hitboxes: FigureHitboxes,
@@ -150,12 +156,20 @@ export function detectArrowHitZone(
   return null;
 }
 
+/**
+ * Computes the aim angle in radians from `origin` to `target`.
+ * Clamps horizontal delta to `>= 0` so aiming behind the shoulder stays vertical instead of flipping backward.
+ */
 export function calculateAimAngle(origin: Point, target: Point): number {
   const dx = Math.max(0, target.x - origin.x);
   const dy = target.y - origin.y;
   return Math.atan2(dy, dx);
 }
 
+/**
+ * Spawns a fired arrow at the bow's arrow tip, capturing bounded `chargePower`
+ * as `impactPower` so the shot carries its draw strength into any later hit event.
+ */
 export function createArrow(
   id: number,
   archerX: number,
@@ -197,6 +211,11 @@ export function createArrow(
   };
 }
 
+/**
+ * Advances a single arrow by `deltaTimeSec`: applies gravity and checks head/body/ground
+ * impact when flying, or increments `stuckElapsedSec` once embedded.
+ * Emits an `ArrowHitEvent` only on the frame the arrow first hits a target hitbox.
+ */
 export function stepArrow(
   arrow: Arrow,
   deltaTimeSec: number,
@@ -259,6 +278,10 @@ export function stepArrow(
   };
 }
 
+/**
+ * Advances all arrows by `deltaTimeSec`, drops off-screen or expired stuck arrows,
+ * and collects any `ArrowHitEvent`s produced on this step.
+ */
 export function stepArrows(
   arrows: readonly Arrow[],
   deltaTimeSec: number,
@@ -296,6 +319,10 @@ export function stepArrows(
   return { arrows: nextArrows, hitEvents };
 }
 
+/**
+ * Advances the normalized walk cycle phase `[0, 1)` based on horizontal distance moved.
+ * Falls back to a steady time-based cadence when pressed against a stage edge, and resets to `0` when idle.
+ */
 export function advanceWalkPhase(
   currentPhase: number,
   movedDistancePx: number,
@@ -312,6 +339,10 @@ export function advanceWalkPhase(
   return (currentPhase + phaseDelta) % 1;
 }
 
+/**
+ * Maps browser viewport coordinates (`clientX`, `clientY`) into logical canvas pixels,
+ * accounting for CSS borders and any `transform: scale(...)` applied to the canvas or its ancestors.
+ */
 export function mapClientPointToCanvas(
   clientX: number,
   clientY: number,

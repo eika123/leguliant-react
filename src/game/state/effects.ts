@@ -7,6 +7,7 @@ import {
   type ChargePhase,
 } from "./movement";
 
+/** Tracks whether a keyboard key (`event.code`) is currently held down, clearing on window blur. */
 export function useKeyHold(key: string): boolean {
   const [isHeld, setIsHeld] = useState(false);
 
@@ -32,6 +33,7 @@ export function useKeyHold(key: string): boolean {
   return isHeld;
 }
 
+/** Counts down from `durationMs` in fixed ticks while `isActive` is true, resetting when inactive. */
 export function useTimer(durationMs: number, isActive: boolean): number {
   const [remainingMs, setRemainingMs] = useState(durationMs);
   const lastTickTimeRef = useRef(Date.now());
@@ -59,6 +61,10 @@ export function useTimer(durationMs: number, isActive: boolean): number {
   return remainingMs;
 }
 
+/**
+ * Tracks bow draw power `[0, 1]` and phase (`"idle"` | `"charging"` | `"released"`).
+ * Captures `chargeDurationMs` when a draw begins so draw-speed modifiers apply on the next draw.
+ */
 export function usePowerCharge(
   isCharging: boolean,
   chargeDurationMs: number = DEFAULT_CHARGE_DURATION_MS,

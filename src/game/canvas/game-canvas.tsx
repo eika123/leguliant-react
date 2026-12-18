@@ -126,6 +126,10 @@ function useCanvasMousePosition(
   return mousePositionRef;
 }
 
+/**
+ * Renders the game scene onto a DPR-scaled `<canvas>` and tracks pointer aim coordinates.
+ * Currently steps arrows and walk phase locally; Stage 2 will lift state ownership into `game-state.tsx`.
+ */
 export function GameCanvas({
   power,
   phase,

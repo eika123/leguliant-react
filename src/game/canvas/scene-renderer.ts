@@ -18,6 +18,7 @@ const SCENE_STYLE_CONFIG = {
   aimGuideLengthPx: 48,
 } as const;
 
+/** Draws the ground strip from `groundY` down to the bottom of the canvas. */
 export function drawGround(
   ctx: CanvasRenderingContext2D,
   canvasWidthPx: number,
@@ -28,6 +29,7 @@ export function drawGround(
   ctx.fillRect(0, groundY, canvasWidthPx, canvasHeightPx - groundY);
 }
 
+/** Draws the orc sprite at `position` once its image has finished loading. */
 export function drawOrc(
   ctx: CanvasRenderingContext2D,
   orcImg: HTMLImageElement | undefined,
@@ -43,6 +45,7 @@ export function drawOrc(
   );
 }
 
+/** Draws debug outlines around a figure's head (red) and body (amber) hitboxes. */
 export function drawFigureHitboxes(
   ctx: CanvasRenderingContext2D,
   hitboxes: FigureHitboxes,
@@ -66,6 +69,7 @@ export function drawFigureHitboxes(
   ctx.restore();
 }
 
+/** Draws a short dashed line from `origin` along `aimAngleRad` to indicate aiming direction. */
 export function drawAimGuide(
   ctx: CanvasRenderingContext2D,
   origin: Point,
@@ -85,6 +89,7 @@ export function drawAimGuide(
   ctx.restore();
 }
 
+/** Draws all active arrows, fading stuck arrows out linearly over their remaining lifetime. */
 export function drawArrows(
   ctx: CanvasRenderingContext2D,
   arrowImg: HTMLImageElement | undefined,

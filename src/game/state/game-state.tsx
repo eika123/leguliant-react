@@ -71,6 +71,7 @@ function GameState({
   );
 }
 
+/** Entry component for the playable archery game, wiring controls, power bar, and canvas stage. */
 export function Game({ width, height, chargeDurationMs }: GameStateProps) {
   return (
     <GameState

@@ -52,6 +52,7 @@ export interface SkirtStripTransform {
 const ELF_SVG_WIDTH = 140;
 const ELF_SVG_HEIGHT = 200;
 
+/** Converts pixel coordinates inside the `140x200` elf SVG viewBox into normalized `[0, 1]` ratios. */
 export function svgRatio(svgX: number, svgY: number): Point {
   return { x: svgX / ELF_SVG_WIDTH, y: svgY / ELF_SVG_HEIGHT };
 }
@@ -189,6 +190,7 @@ export const ELF_SOLDIER_RIG: SoldierRigConfig = {
   ankleHeightAboveGround: 7.5,
 };
 
+/** Computes lower-cloak rotation and horizontal flare while running forward or backpedaling. */
 export function computeCloakRunPose(
   runPhase: number,
   isBackpedaling: boolean,
@@ -207,6 +209,7 @@ export function computeCloakRunPose(
   return { rotationRad: baseSwingRad + flutterRad, scaleX };
 }
 
+/** Computes phase-lagged hair rotation and horizontal stretch while running forward or backpedaling. */
 export function computeHairRunPose(
   runPhase: number,
   isBackpedaling: boolean,
@@ -226,6 +229,7 @@ export function computeHairRunPose(
   return { rotationRad: baseSwingRad + flutterRad, scaleX };
 }
 
+/** Computes per-strip horizontal flare, sway, and seam overlap for the animated running tunic skirt. */
 export function computeSkirtStripTransforms(
   torsoScaleX: number,
   runPhase: number,
@@ -553,6 +557,10 @@ export function drawSoldierHair(
   ctx.restore();
 }
 
+/**
+ * Returns the world-space position of a shoulder ratio, narrowing its horizontal offset
+ * around `spineCenterRatioX` when `torsoScaleX` is applied during running.
+ */
 export function getSoldierShoulder(
   x: number,
   y: number,

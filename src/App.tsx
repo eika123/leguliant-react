@@ -2,6 +2,7 @@ import "./index.css";
 
 import { Game } from "./game/state/game-state";
 
+/** Root application component rendering the archery game container. */
 export function App() {
   return (
     <div className="app">

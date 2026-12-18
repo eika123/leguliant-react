@@ -19,6 +19,7 @@ export const GAME_CONTROLS = {
   moveRightKey: "KeyK",
 } as const;
 
+/** Converts left/right hold states into `-1` (left), `1` (right), or `0` (idle/cancelled). */
 export function getMoveDirection(
   isMovingLeft: boolean,
   isMovingRight: boolean,
@@ -27,10 +28,12 @@ export function getMoveDirection(
   return isMovingRight ? 1 : -1;
 }
 
+/** Converts elapsed frame time in milliseconds to seconds, capped at `MAX_FRAME_DELTA_SEC`. */
 export function limitFrameDeltaSec(elapsedMs: number): number {
   return limitToRange(elapsedMs / MS_PER_SECOND, 0, MAX_FRAME_DELTA_SEC);
 }
 
+/** Advances `currentX` by movement speed and time delta while keeping the archer inside stage bounds. */
 export function stepArcherX(
   currentX: number,
   moveDirection: number,
@@ -43,6 +46,7 @@ export function stepArcherX(
   return limitToRange(nextX, 0, maxArcherX);
 }
 
+/** Subtracts non-negative `elapsedMs` from `remainingMs`, flooring the result at `0`. */
 export function stepRemainingTimeMs(
   remainingMs: number,
   elapsedMs: number,
@@ -50,6 +54,10 @@ export function stepRemainingTimeMs(
   return Math.max(0, remainingMs - Math.max(0, elapsedMs));
 }
 
+/**
+ * Converts remaining countdown time into normalized draw power in `[0, 1]`.
+ * A `totalDurationMs <= 0` resolves immediately to full power (`1`).
+ */
 export function computeChargePower(
   remainingMs: number,
   totalDurationMs: number,
