@@ -187,6 +187,14 @@ describe("run-cycle kinematics", () => {
 
         expect(upperLen).toBeLessThanOrEqual(BACK_UPPER_ARM_LEN + 0.05);
         expect(forearmLen).toBeLessThanOrEqual(BACK_FOREARM_LEN + 0.05);
+
+        // At full draw, elbow must stay behind the nock along the arrow line (never flip across bowstring)
+        if (drawRatio === 1) {
+          const alongArrow =
+            (elbow.x - nock.x) * Math.cos(localAim) +
+            (elbow.y - nock.y) * Math.sin(localAim);
+          expect(alongArrow).toBeLessThan(0);
+        }
       }
     }
   });

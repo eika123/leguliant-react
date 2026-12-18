@@ -62,7 +62,9 @@ export function getUpperBodyAimTilt(aimAngle: number): number {
 
 function getFrontArmReach(rig: ArcherRigConfig, drawRatio: number): number {
   const clamped = Math.max(0, Math.min(1, drawRatio));
-  return rig.frontArmLength + (FRONT_ARM_MAX_REACH - rig.frontArmLength) * clamped;
+  return (
+    rig.frontArmLength + (FRONT_ARM_MAX_REACH - rig.frontArmLength) * clamped
+  );
 }
 
 function rotatePointAround(p: Point, pivot: Point, angle: number): Point {
@@ -234,15 +236,32 @@ export function solveBackDrawArm(
     return { elbow: idealElbow, hand: nock };
   }
 
-  // Otherwise solve exact 2-bone IK so neither upper arm nor forearm ever stretches
-  const { knee: elbow, ankle: hand } = solveTwoBoneIK(
+  // Otherwise solve both exact 2-bone IK branches and pick the one closest to idealElbow
+  // so the upper arm never flips across the bowstring when aiming downward.
+  const solPos = solveTwoBoneIK(
     backShoulder,
     nock,
     BACK_UPPER_ARM_LEN,
     BACK_FOREARM_LEN,
     1,
   );
-  return { elbow, hand };
+  const solNeg = solveTwoBoneIK(
+    backShoulder,
+    nock,
+    BACK_UPPER_ARM_LEN,
+    BACK_FOREARM_LEN,
+    -1,
+  );
+  const distPos = Math.hypot(
+    solPos.knee.x - idealElbow.x,
+    solPos.knee.y - idealElbow.y,
+  );
+  const distNeg = Math.hypot(
+    solNeg.knee.x - idealElbow.x,
+    solNeg.knee.y - idealElbow.y,
+  );
+  const best = distPos <= distNeg ? solPos : solNeg;
+  return { elbow: best.knee, hand: best.ankle };
 }
 
 /**
