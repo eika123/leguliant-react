@@ -3,23 +3,34 @@ import { ELVEN_LONGBOW_CONFIG } from "../canvas/archer-renderer";
 import { STRIDE_LENGTH_PX } from "../canvas/run-cycle";
 import {
   ARROW_PHYSICS_CONFIG,
-  ORC_TARGET_ID,
+  DAMAGE_NUMBER_CONFIG,
   WALK_PHASE_CONFIG,
   advanceWalkPhase,
   calculateAimAngle,
   createArrow,
+  createDamageNumber,
+  detectArrowHit,
   detectArrowHitZone,
   getFigureHitboxes,
   isPointInHitbox,
   mapClientPointToCanvas,
   stepArrows,
+  stepDamageNumbers,
   type Arrow,
+  type ArrowTarget,
   type FigureHitboxes,
 } from "./combat-simulation";
 
 const SAMPLE_HITBOXES: FigureHitboxes = {
   head: { x: 200, y: 100, width: 30, height: 30 },
   body: { x: 195, y: 130, width: 40, height: 70 },
+};
+
+const SAMPLE_TARGET: ArrowTarget = {
+  id: "orc-1",
+  x: 195,
+  y: 100,
+  hitboxes: SAMPLE_HITBOXES,
 };
 
 describe("combat-simulation", () => {
@@ -44,6 +55,22 @@ describe("combat-simulation", () => {
     expect(detectArrowHitZone({ x: 10, y: 10 }, SAMPLE_HITBOXES)).toBeNull();
   });
 
+  test("picks the first overlapping target in order when enemies overlap", () => {
+    const secondTarget: ArrowTarget = {
+      id: "troll-1",
+      x: 195,
+      y: 100,
+      hitboxes: SAMPLE_HITBOXES,
+    };
+
+    const hit = detectArrowHit({ x: 210, y: 115 }, [
+      SAMPLE_TARGET,
+      secondTarget,
+    ]);
+    expect(hit?.target.id).toBe("orc-1");
+    expect(hit?.hitZone).toBe("head");
+  });
+
   test("clamps backward aim targets to forward vertical direction", () => {
     const origin = { x: 100, y: 100 };
     expect(calculateAimAngle(origin, { x: 200, y: 100 })).toBeCloseTo(0, 5);
@@ -66,9 +93,10 @@ describe("combat-simulation", () => {
     expect(fullArrow.velocityX).toBeGreaterThan(lowArrow.velocityX);
     expect(fullArrow.velocityY).toBeCloseTo(0, 5);
     expect(fullArrow.isStuck).toBe(false);
+    expect(fullArrow.attachedTargetId).toBeNull();
   });
 
-  test("steps arrows, emits hit event once on target impact, and expires stuck arrows", () => {
+  test("attaches stuck arrows to moving targets and drops them if the target dies", () => {
     const flyingArrow: Arrow = {
       id: 7,
       x: 190,
@@ -80,51 +108,44 @@ describe("combat-simulation", () => {
       isStuck: false,
       stuckElapsedSec: 0,
       hitZone: null,
+      attachedTargetId: null,
+      attachedOffsetX: 0,
+      attachedOffsetY: 0,
     };
 
-    const impactStep = stepArrows(
-      [flyingArrow],
-      0.05,
-      640,
-      300,
-      ORC_TARGET_ID,
-      SAMPLE_HITBOXES,
-    );
+    const impactStep = stepArrows([flyingArrow], 0.05, 640, 300, [
+      SAMPLE_TARGET,
+    ]);
     expect(impactStep.arrows.length).toBe(1);
-    expect(impactStep.arrows[0]!.isStuck).toBe(true);
-    expect(impactStep.arrows[0]!.hitZone).toBe("head");
+    const stuckArrow = impactStep.arrows[0]!;
+    expect(stuckArrow.isStuck).toBe(true);
+    expect(stuckArrow.hitZone).toBe("head");
+    expect(stuckArrow.attachedTargetId).toBe("orc-1");
     expect(impactStep.hitEvents).toEqual([
       {
         arrowId: 7,
-        targetId: ORC_TARGET_ID,
+        targetId: "orc-1",
         hitZone: "head",
         impactPower: 0.85,
       },
     ]);
 
-    const stuckFollowUp = stepArrows(
-      impactStep.arrows,
-      0.1,
-      640,
-      300,
-      ORC_TARGET_ID,
-      SAMPLE_HITBOXES,
-    );
-    expect(stuckFollowUp.hitEvents).toEqual([]);
-    expect(stuckFollowUp.arrows[0]!.stuckElapsedSec).toBeCloseTo(0.1, 5);
+    const movedTarget: ArrowTarget = {
+      ...SAMPLE_TARGET,
+      x: SAMPLE_TARGET.x - 30,
+    };
+    const followStep = stepArrows(impactStep.arrows, 0.1, 640, 300, [
+      movedTarget,
+    ]);
+    expect(followStep.hitEvents).toEqual([]);
+    expect(followStep.arrows[0]!.x).toBeCloseTo(stuckArrow.x - 30, 5);
+    expect(followStep.arrows[0]!.stuckElapsedSec).toBeCloseTo(0.1, 5);
 
-    const expiredStep = stepArrows(
-      stuckFollowUp.arrows,
-      ARROW_PHYSICS_CONFIG.stuckLifetimeSec,
-      640,
-      300,
-      ORC_TARGET_ID,
-      SAMPLE_HITBOXES,
-    );
-    expect(expiredStep.arrows).toEqual([]);
+    const orphanedStep = stepArrows(followStep.arrows, 0.1, 640, 300, []);
+    expect(orphanedStep.arrows).toEqual([]);
   });
 
-  test("sticks arrows to groundY and removes off-screen arrows", () => {
+  test("sticks arrows to groundY, expires them, and removes off-screen arrows", () => {
     const groundArrow: Arrow = {
       id: 1,
       x: 100,
@@ -136,6 +157,9 @@ describe("combat-simulation", () => {
       isStuck: false,
       stuckElapsedSec: 0,
       hitZone: null,
+      attachedTargetId: null,
+      attachedOffsetX: 0,
+      attachedOffsetY: 0,
     };
     const offScreenArrow: Arrow = {
       ...groundArrow,
@@ -149,13 +173,21 @@ describe("combat-simulation", () => {
       0.1,
       640,
       300,
-      ORC_TARGET_ID,
-      SAMPLE_HITBOXES,
+      [SAMPLE_TARGET],
     );
     expect(result.arrows.length).toBe(1);
     expect(result.arrows[0]!.y).toBe(300);
     expect(result.arrows[0]!.isStuck).toBe(true);
     expect(result.hitEvents).toEqual([]);
+
+    const expiredStep = stepArrows(
+      result.arrows,
+      ARROW_PHYSICS_CONFIG.stuckLifetimeSec,
+      640,
+      300,
+      [SAMPLE_TARGET],
+    );
+    expect(expiredStep.arrows).toEqual([]);
   });
 
   test("advances walk phase by distance moved with fallback cadence and resets when stopped", () => {
@@ -192,5 +224,19 @@ describe("combat-simulation", () => {
 
     expect(point.x).toBeCloseTo(20, 5);
     expect(point.y).toBeCloseTo(12, 5);
+  });
+
+  test("creates, rises, and expires floating damage numbers", () => {
+    const crit = createDamageNumber(1, 120, 400, 200, true, 0);
+    expect(crit.y).toBe(200 - DAMAGE_NUMBER_CONFIG.spawnOffsetAboveHeadPx);
+    expect(crit.velocityX).toBe(0);
+    expect(crit.lifetimeSec).toBe(DAMAGE_NUMBER_CONFIG.critLifetimeSec);
+
+    const moved = stepDamageNumbers([crit], 0.1);
+    expect(moved.length).toBe(1);
+    expect(moved[0]!.y).toBeLessThan(crit.y);
+
+    const expired = stepDamageNumbers(moved, crit.lifetimeSec);
+    expect(expired).toEqual([]);
   });
 });

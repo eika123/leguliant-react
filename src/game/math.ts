@@ -8,6 +8,11 @@ export function limitToRange(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
 }
 
+/** Returns a random integer in the half-open range `[min, max)`. */
+export function getRandomInt(min: number, max: number): number {
+  return Math.floor(min + (max - min) * Math.random());
+}
+
 /**
  * Blends linearly from `start` (`progress = 0`) to `end` (`progress = 1`).
  * A `progress` of `0.5` returns the exact midpoint.

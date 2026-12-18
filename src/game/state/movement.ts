@@ -7,6 +7,7 @@ export const CHARGE_TICK_INTERVAL_MS = 25;
 
 export const MOVE_SPEED_PX_PER_SEC = 220;
 export const INITIAL_ARCHER_X_PX = 24;
+export const INITIAL_ENEMY_X_OFFSET = 24;
 export const DEFAULT_STAGE_WIDTH_PX = 640;
 export const ARCHER_RIGHT_MARGIN_PX = 140;
 

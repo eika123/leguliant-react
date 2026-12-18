@@ -6,6 +6,8 @@ import {
 } from "../canvas/archer-renderer";
 import { STRIDE_LENGTH_PX } from "../canvas/run-cycle";
 import { limitToRange, type Point } from "../math";
+import type { GroundBuff } from "./buffs";
+import type { Enemy } from "./enemies";
 
 export type HitZone = "head" | "body";
 
@@ -21,6 +23,22 @@ export interface FigureHitboxes {
   body: Hitbox;
 }
 
+export interface FigureHitboxRatios {
+  headWidth: number;
+  headHeight: number;
+  headCenterBiasX: number;
+  headTopOffset: number;
+  bodyWidth: number;
+  bodyCenterBiasX: number;
+}
+
+export interface ArrowTarget {
+  id: string;
+  x: number;
+  y: number;
+  hitboxes: FigureHitboxes;
+}
+
 export interface Arrow {
   id: number;
   x: number;
@@ -33,6 +51,10 @@ export interface Arrow {
   isStuck: boolean;
   stuckElapsedSec: number;
   hitZone: HitZone | null;
+  /** Target ID and relative offset so stuck arrows ride along with moving enemies. */
+  attachedTargetId: string | null;
+  attachedOffsetX: number;
+  attachedOffsetY: number;
 }
 
 export interface ArrowHitEvent {
@@ -40,6 +62,32 @@ export interface ArrowHitEvent {
   targetId: string;
   hitZone: HitZone;
   impactPower: number;
+}
+
+export interface DamageNumber {
+  id: number;
+  value: number;
+  x: number;
+  y: number;
+  velocityX: number;
+  velocityY: number;
+  isCrit: boolean;
+  elapsedSec: number;
+  lifetimeSec: number;
+}
+
+export interface GameWorldState {
+  archerX: number;
+  archerY: number;
+  moveDirection: number;
+  walkPhase: number;
+  aimAngleRad: number;
+  groundY: number;
+  enemies: Enemy[];
+  arrows: Arrow[];
+  damageNumbers: DamageNumber[];
+  groundBuffs: GroundBuff[];
+  elapsedTimeSec: number;
 }
 
 export interface CanvasMetrics {
@@ -60,23 +108,14 @@ export const DEFAULT_CANVAS_HEIGHT_PX = 480;
 export const GROUND_HEIGHT_PX = 64;
 export const SPRITE_GROUND_OVERLAP_PX = 10;
 
-export const ORC_TARGET_ID = "orc-grunt";
-
-export const ORC_CONFIG = {
-  width: 90,
-  height: 140,
-  rightMarginPx: 24,
-  groundOverlapPx: 10,
-} as const;
-
-export const FIGURE_HITBOX_RATIOS = {
+export const FIGURE_HITBOX_RATIOS: FigureHitboxRatios = {
   headWidth: 0.2,
   headHeight: 0.14,
   headCenterBiasX: 0.45,
   headTopOffset: 0.13,
   bodyWidth: 0.35,
   bodyCenterBiasX: 0.52,
-} as const;
+};
 
 export const ARROW_PHYSICS_CONFIG = {
   gravityPxPerSec2: 520,
@@ -89,6 +128,16 @@ export const ARROW_PHYSICS_CONFIG = {
 export const WALK_PHASE_CONFIG = {
   minMovementThresholdPx: 0.01,
   fallbackCyclesPerSec: 2.3,
+} as const;
+
+export const DAMAGE_NUMBER_CONFIG = {
+  normalLifetimeSec: 0.9,
+  critLifetimeSec: 1.2,
+  normalRiseSpeedPxPerSec: 52,
+  critRiseSpeedPxPerSec: 68,
+  gravityPxPerSec2: 40,
+  spawnOffsetAboveHeadPx: 18,
+  horizontalSpreadSpeedPxPerSec: 22,
 } as const;
 
 /** Returns the vertical Y coordinate of the ground line for a canvas height in pixels. */
@@ -104,14 +153,6 @@ export function getArcherPositionY(
   return groundY - rigHeightPx + SPRITE_GROUND_OVERLAP_PX;
 }
 
-/** Returns the orc target's top-left position anchored near the right edge of the stage. */
-export function getOrcPosition(canvasWidthPx: number, groundY: number): Point {
-  return {
-    x: canvasWidthPx - ORC_CONFIG.width - ORC_CONFIG.rightMarginPx,
-    y: groundY - ORC_CONFIG.height + ORC_CONFIG.groundOverlapPx,
-  };
-}
-
 /** Computes head and body collision rectangles for a standing character sprite. */
 export function getFigureHitboxes(
   x: number,
@@ -119,14 +160,15 @@ export function getFigureHitboxes(
   width: number,
   height: number,
   groundY: number,
+  ratios: FigureHitboxRatios = FIGURE_HITBOX_RATIOS,
 ): FigureHitboxes {
-  const headWidth = width * FIGURE_HITBOX_RATIOS.headWidth;
-  const headHeight = height * FIGURE_HITBOX_RATIOS.headHeight;
-  const headX = x + (width - headWidth) * FIGURE_HITBOX_RATIOS.headCenterBiasX;
-  const headY = y + height * FIGURE_HITBOX_RATIOS.headTopOffset;
+  const headWidth = width * ratios.headWidth;
+  const headHeight = height * ratios.headHeight;
+  const headX = x + (width - headWidth) * ratios.headCenterBiasX;
+  const headY = y + height * ratios.headTopOffset;
 
-  const bodyWidth = width * FIGURE_HITBOX_RATIOS.bodyWidth;
-  const bodyX = x + (width - bodyWidth) * FIGURE_HITBOX_RATIOS.bodyCenterBiasX;
+  const bodyWidth = width * ratios.bodyWidth;
+  const bodyX = x + (width - bodyWidth) * ratios.bodyCenterBiasX;
   const bodyY = headY + headHeight;
   const bodyHeight = Math.max(0, groundY - bodyY);
 
@@ -153,6 +195,20 @@ export function detectArrowHitZone(
 ): HitZone | null {
   if (isPointInHitbox(arrowPoint, hitboxes.head)) return "head";
   if (isPointInHitbox(arrowPoint, hitboxes.body)) return "body";
+  return null;
+}
+
+/** Checks `arrowPoint` against `targets` in order, returning the first target and zone hit. */
+export function detectArrowHit(
+  arrowPoint: Point,
+  targets: readonly ArrowTarget[],
+): { target: ArrowTarget; hitZone: HitZone } | null {
+  for (const target of targets) {
+    const hitZone = detectArrowHitZone(arrowPoint, target.hitboxes);
+    if (hitZone) {
+      return { target, hitZone };
+    }
+  }
   return null;
 }
 
@@ -208,22 +264,43 @@ export function createArrow(
     isStuck: false,
     stuckElapsedSec: 0,
     hitZone: null,
+    attachedTargetId: null,
+    attachedOffsetX: 0,
+    attachedOffsetY: 0,
   };
 }
 
 /**
- * Advances a single arrow by `deltaTimeSec`: applies gravity and checks head/body/ground
- * impact when flying, or increments `stuckElapsedSec` once embedded.
+ * Advances a single arrow by `deltaTimeSec`: applies gravity and checks target/ground
+ * impact when flying, or follows its attached target while embedded.
+ * Returns `arrow: null` if an attached target has been defeated.
  * Emits an `ArrowHitEvent` only on the frame the arrow first hits a target hitbox.
  */
 export function stepArrow(
   arrow: Arrow,
   deltaTimeSec: number,
   groundY: number,
-  targetId: string,
-  targetHitboxes: FigureHitboxes,
-): { arrow: Arrow; hitEvent: ArrowHitEvent | null } {
+  targets: readonly ArrowTarget[],
+): { arrow: Arrow | null; hitEvent: ArrowHitEvent | null } {
   if (arrow.isStuck) {
+    if (arrow.attachedTargetId !== null) {
+      const target = targets.find(
+        (candidate) => candidate.id === arrow.attachedTargetId,
+      );
+      if (!target) {
+        return { arrow: null, hitEvent: null };
+      }
+      return {
+        arrow: {
+          ...arrow,
+          x: target.x + arrow.attachedOffsetX,
+          y: target.y + arrow.attachedOffsetY,
+          stuckElapsedSec: arrow.stuckElapsedSec + deltaTimeSec,
+        },
+        hitEvent: null,
+      };
+    }
+
     return {
       arrow: {
         ...arrow,
@@ -239,10 +316,10 @@ export function stepArrow(
   const nextY = arrow.y + nextVelocityY * deltaTimeSec;
   const nextAngleRad = Math.atan2(nextVelocityY, arrow.velocityX);
 
-  const hitZone = detectArrowHitZone({ x: nextX, y: nextY }, targetHitboxes);
+  const hit = detectArrowHit({ x: nextX, y: nextY }, targets);
   const hitsGround = nextY >= groundY;
 
-  if (!hitZone && !hitsGround) {
+  if (!hit && !hitsGround) {
     return {
       arrow: {
         ...arrow,
@@ -255,40 +332,56 @@ export function stepArrow(
     };
   }
 
-  const hitEvent: ArrowHitEvent | null = hitZone
-    ? {
+  if (hit) {
+    return {
+      arrow: {
+        ...arrow,
+        x: nextX,
+        y: nextY,
+        velocityY: nextVelocityY,
+        angleRad: nextAngleRad,
+        isStuck: true,
+        hitZone: hit.hitZone,
+        attachedTargetId: hit.target.id,
+        attachedOffsetX: nextX - hit.target.x,
+        attachedOffsetY: nextY - hit.target.y,
+      },
+      hitEvent: {
         arrowId: arrow.id,
-        targetId,
-        hitZone,
+        targetId: hit.target.id,
+        hitZone: hit.hitZone,
         impactPower: arrow.impactPower,
-      }
-    : null;
+      },
+    };
+  }
 
   return {
     arrow: {
       ...arrow,
       x: nextX,
-      y: hitsGround && !hitZone ? groundY : nextY,
+      y: groundY,
       velocityY: nextVelocityY,
       angleRad: nextAngleRad,
       isStuck: true,
-      hitZone,
+      hitZone: null,
+      attachedTargetId: null,
+      attachedOffsetX: 0,
+      attachedOffsetY: 0,
     },
-    hitEvent,
+    hitEvent: null,
   };
 }
 
 /**
- * Advances all arrows by `deltaTimeSec`, drops off-screen or expired stuck arrows,
- * and collects any `ArrowHitEvent`s produced on this step.
+ * Advances all arrows by `deltaTimeSec`, drops off-screen, expired, or orphaned
+ * arrows, and collects any `ArrowHitEvent`s produced on this step.
  */
 export function stepArrows(
   arrows: readonly Arrow[],
   deltaTimeSec: number,
   stageWidthPx: number,
   groundY: number,
-  targetId: string,
-  targetHitboxes: FigureHitboxes,
+  targets: readonly ArrowTarget[],
 ): { arrows: Arrow[]; hitEvents: ArrowHitEvent[] } {
   const nextArrows: Arrow[] = [];
   const hitEvents: ArrowHitEvent[] = [];
@@ -298,12 +391,12 @@ export function stepArrows(
       currentArrow,
       deltaTimeSec,
       groundY,
-      targetId,
-      targetHitboxes,
+      targets,
     );
     if (hitEvent) {
       hitEvents.push(hitEvent);
     }
+    if (!updatedArrow) continue;
 
     const isOffScreen =
       updatedArrow.x > stageWidthPx + STANDARD_ARROW_CONFIG.width ||
@@ -317,6 +410,64 @@ export function stepArrows(
   }
 
   return { arrows: nextArrows, hitEvents };
+}
+
+/**
+ * Creates a WoW-style floating combat text entry positioned above a struck enemy.
+ * Accepts an optional `spreadFactor` in `[-1, 1]` for deterministic testing.
+ */
+export function createDamageNumber(
+  id: number,
+  value: number,
+  x: number,
+  y: number,
+  isCrit: boolean,
+  spreadFactor: number = Math.random() * 2 - 1,
+): DamageNumber {
+  const lifetimeSec = isCrit
+    ? DAMAGE_NUMBER_CONFIG.critLifetimeSec
+    : DAMAGE_NUMBER_CONFIG.normalLifetimeSec;
+  const riseSpeedPxPerSec = isCrit
+    ? DAMAGE_NUMBER_CONFIG.critRiseSpeedPxPerSec
+    : DAMAGE_NUMBER_CONFIG.normalRiseSpeedPxPerSec;
+
+  return {
+    id,
+    value,
+    x,
+    y: y - DAMAGE_NUMBER_CONFIG.spawnOffsetAboveHeadPx,
+    velocityX:
+      spreadFactor * DAMAGE_NUMBER_CONFIG.horizontalSpreadSpeedPxPerSec,
+    velocityY: -riseSpeedPxPerSec,
+    isCrit,
+    elapsedSec: 0,
+    lifetimeSec,
+  };
+}
+
+/** Advances floating damage numbers by `deltaTimeSec` and drops any that have expired. */
+export function stepDamageNumbers(
+  damageNumbers: readonly DamageNumber[],
+  deltaTimeSec: number,
+): DamageNumber[] {
+  const nextNumbers: DamageNumber[] = [];
+
+  for (const entry of damageNumbers) {
+    const nextElapsedSec = entry.elapsedSec + deltaTimeSec;
+    if (nextElapsedSec >= entry.lifetimeSec) continue;
+
+    const nextVelocityY =
+      entry.velocityY + DAMAGE_NUMBER_CONFIG.gravityPxPerSec2 * deltaTimeSec;
+    nextNumbers.push({
+      ...entry,
+      x: entry.x + entry.velocityX * deltaTimeSec,
+      y: entry.y + nextVelocityY * deltaTimeSec,
+      velocityY: nextVelocityY,
+      elapsedSec: nextElapsedSec,
+    });
+  }
+
+  return nextNumbers;
 }
 
 /**

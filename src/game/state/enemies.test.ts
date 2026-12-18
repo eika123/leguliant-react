@@ -1,0 +1,122 @@
+import { describe, expect, test } from "bun:test";
+import {
+  ARROW_DAMAGE_CONFIG,
+  ENEMY_DEFINITIONS,
+  applyArrowHits,
+  calculateArrowDamage,
+  createEnemy,
+  createInitialEnemies,
+  getEnemyCenterX,
+  getEnemyHitboxes,
+  stepEnemy,
+} from "./enemies";
+
+describe("enemies state logic", () => {
+  test("creates enemy resting on groundY with full HP", () => {
+    const enemy = createEnemy("orc-1", "orc-grunt", 600, 500);
+    const definition = ENEMY_DEFINITIONS["orc-grunt"];
+
+    expect(enemy.hp).toBe(definition.maxHp);
+    expect(enemy.maxHp).toBe(definition.maxHp);
+    expect(enemy.state).toBe("running");
+    expect(enemy.y + definition.heightPx - definition.groundOverlapPx).toBe(
+      500,
+    );
+  });
+
+  test("spawns initial orc grunt and cave troll inside stage bounds", () => {
+    const enemies = createInitialEnemies(1280, 576, (min) => min);
+    expect(enemies.map((enemy) => enemy.type)).toEqual([
+      "orc-grunt",
+      "cave-troll",
+    ]);
+
+    for (const enemy of enemies) {
+      const definition = ENEMY_DEFINITIONS[enemy.type];
+      expect(enemy.x).toBeGreaterThanOrEqual(0);
+      expect(enemy.x + definition.widthPx).toBeLessThanOrEqual(1280);
+    }
+  });
+
+  test("computes enemy-specific hitboxes for trolls and spiders", () => {
+    const troll = createEnemy("troll-1", "cave-troll", 400, 500);
+    const spider = createEnemy("spider-1", "forest-spider", 400, 500);
+
+    const trollHitboxes = getEnemyHitboxes(troll, 500);
+    const spiderHitboxes = getEnemyHitboxes(spider, 500);
+
+    expect(trollHitboxes.body.height).toBeGreaterThan(
+      spiderHitboxes.body.height,
+    );
+    expect(spiderHitboxes.body.width).toBeGreaterThan(
+      spiderHitboxes.head.width,
+    );
+  });
+
+  test("runs toward the elf and stops at stopDistancePx in attacking state", () => {
+    const orc = createEnemy("orc-1", "orc-grunt", 300, 500);
+    const archerCenterX = 80;
+
+    const moved = stepEnemy(orc, archerCenterX, 0.5);
+    expect(moved.x).toBeLessThan(orc.x);
+    expect(moved.walkPhase).toBeGreaterThan(0);
+    expect(moved.state).toBe("running");
+
+    const closeOrc = createEnemy("orc-2", "orc-grunt", 100, 500);
+    const stopped = stepEnemy(closeOrc, archerCenterX, 1);
+    const expectedCenterX =
+      archerCenterX + ENEMY_DEFINITIONS["orc-grunt"].stopDistancePx;
+    expect(getEnemyCenterX(stopped)).toBeCloseTo(expectedCenterX, 5);
+    expect(stopped.state).toBe("attacking");
+  });
+
+  test("scales arrow damage by impactPower and doubles for headshots", () => {
+    expect(calculateArrowDamage(0, "body")).toBe(
+      ARROW_DAMAGE_CONFIG.minBodyDamage,
+    );
+    expect(calculateArrowDamage(1, "body")).toBe(
+      ARROW_DAMAGE_CONFIG.maxBodyDamage,
+    );
+    expect(calculateArrowDamage(1, "head")).toBe(
+      ARROW_DAMAGE_CONFIG.maxBodyDamage *
+        ARROW_DAMAGE_CONFIG.headshotMultiplier,
+    );
+  });
+
+  test("applies hit events and removes defeated enemies", () => {
+    const orc = createEnemy("orc-1", "orc-grunt", 400, 500);
+    const troll = createEnemy("troll-1", "cave-troll", 600, 500);
+
+    const result = applyArrowHits(
+      [orc, troll],
+      [
+        { arrowId: 1, targetId: "orc-1", hitZone: "head", impactPower: 1 },
+        { arrowId: 2, targetId: "troll-1", hitZone: "body", impactPower: 1 },
+        { arrowId: 3, targetId: "missing", hitZone: "body", impactPower: 1 },
+      ],
+    );
+
+    expect(result.defeatedEnemyIds).toEqual(["orc-1"]);
+    expect(result.enemies.length).toBe(1);
+    expect(result.enemies[0]!.id).toBe("troll-1");
+    expect(result.enemies[0]!.hp).toBe(
+      troll.maxHp - ARROW_DAMAGE_CONFIG.maxBodyDamage,
+    );
+    expect(result.appliedHits).toEqual([
+      {
+        targetId: "orc-1",
+        damage: 120,
+        isCrit: true,
+        x: getEnemyCenterX(orc),
+        y: orc.y,
+      },
+      {
+        targetId: "troll-1",
+        damage: 60,
+        isCrit: false,
+        x: getEnemyCenterX(troll),
+        y: troll.y,
+      },
+    ]);
+  });
+});
