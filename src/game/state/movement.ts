@@ -16,8 +16,15 @@ export const MS_PER_SECOND = 1000;
 
 export const GAME_CONTROLS = {
   chargeKey: "Space",
+  meleeKey: "KeyF",
   moveLeftKey: "KeyJ",
   moveRightKey: "KeyK",
+  restartKey: "KeyR",
+} as const;
+
+export const PLAYER_HEALTH_CONFIG = {
+  maxHp: 100,
+  vitalityBuffHealAmount: 35,
 } as const;
 
 /** Converts left/right hold states into `-1` (left), `1` (right), or `0` (idle/cancelled). */

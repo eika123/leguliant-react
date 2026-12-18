@@ -1,13 +1,18 @@
-export type BuffType = "speed" | "health";
+export type BuffType = "speed" | "health" | "regen";
 
 export interface BuffDefinition {
   type: BuffType;
   label: string;
+  /** Duration in seconds. `0` marks an instant pickup that does not stay in the buff bar. */
   durationSec: number;
   iconSizePx: number;
   pickupRadiusPx: number;
   /** Multiplier applied to bow charge duration while active (lower = faster draw). */
   chargeDurationMultiplier?: number;
+  /** HP restored immediately on pickup. */
+  instantHealAmount?: number;
+  /** HP restored per second while active. */
+  healPerSec?: number;
 }
 
 export interface GroundBuff {
@@ -33,16 +38,26 @@ export const BUFF_DEFINITIONS: Record<BuffType, BuffDefinition> = {
   },
   health: {
     type: "health",
-    label: "Vitality",
-    durationSec: 12,
+    label: "Healing Draught",
+    durationSec: 0,
     iconSizePx: 40,
     pickupRadiusPx: 36,
+    instantHealAmount: 35,
+  },
+  regen: {
+    type: "regen",
+    label: "Elven Renewal",
+    durationSec: 10,
+    iconSizePx: 40,
+    pickupRadiusPx: 36,
+    healPerSec: 8,
   },
 };
 
 export const INITIAL_GROUND_BUFFS: readonly GroundBuff[] = [
   { id: "initial-speed-buff", type: "speed", x: 260 },
   { id: "initial-health-buff", type: "health", x: 460 },
+  { id: "initial-regen-buff", type: "regen", x: 660 },
 ];
 
 export const BUFF_TICK_INTERVAL_MS = 100;
@@ -54,14 +69,19 @@ export function getArcherCenterX(archerX: number, rigWidthPx: number): number {
 }
 
 /**
- * Adds a buff to `activeBuffs` or refreshes its remaining timer to full duration
+ * Adds a timed buff to `activeBuffs` or refreshes its remaining timer to full duration
  * when the same buff type is already active (WoW-style refresh).
+ * Instant buffs (`durationSec <= 0`) do not appear in `activeBuffs`.
  */
 export function applyBuff(
   activeBuffs: readonly ActiveBuff[],
   buffType: BuffType,
 ): ActiveBuff[] {
   const definition = BUFF_DEFINITIONS[buffType];
+  if (definition.durationSec <= 0) {
+    return [...activeBuffs];
+  }
+
   const refreshedBuff: ActiveBuff = {
     type: buffType,
     remainingSec: definition.durationSec,
@@ -80,7 +100,7 @@ export function applyBuff(
 
 /**
  * Collects any ground buffs within pickup range of the archer's center X,
- * returning the remaining ground pickups and updated active buffs list.
+ * returning remaining ground pickups, updated active buffs, and total instant heal.
  */
 export function collectOverlappingBuffs(
   archerX: number,
@@ -91,18 +111,21 @@ export function collectOverlappingBuffs(
   remainingGroundBuffs: GroundBuff[];
   activeBuffs: ActiveBuff[];
   collectedTypes: BuffType[];
+  instantHealAmount: number;
 } {
   const archerCenterX = getArcherCenterX(archerX, rigWidthPx);
   const remainingGroundBuffs: GroundBuff[] = [];
   const collectedTypes: BuffType[] = [];
   let nextActiveBuffs = [...activeBuffs];
+  let instantHealAmount = 0;
 
   for (const groundBuff of groundBuffs) {
-    const pickupRadiusPx = BUFF_DEFINITIONS[groundBuff.type].pickupRadiusPx;
+    const definition = BUFF_DEFINITIONS[groundBuff.type];
     const distancePx = Math.abs(archerCenterX - groundBuff.x);
 
-    if (distancePx <= pickupRadiusPx) {
+    if (distancePx <= definition.pickupRadiusPx) {
       collectedTypes.push(groundBuff.type);
+      instantHealAmount += definition.instantHealAmount ?? 0;
       nextActiveBuffs = applyBuff(nextActiveBuffs, groundBuff.type);
     } else {
       remainingGroundBuffs.push(groundBuff);
@@ -113,6 +136,7 @@ export function collectOverlappingBuffs(
     remainingGroundBuffs,
     activeBuffs: nextActiveBuffs,
     collectedTypes,
+    instantHealAmount,
   };
 }
 
@@ -131,6 +155,24 @@ export function stepActiveBuffs(
       remainingSec: Math.max(0, buff.remainingSec - deltaTimeSec),
     }))
     .filter((buff) => buff.remainingSec > 0);
+}
+
+/** Computes total fractional heal-over-time amount granted during `deltaTimeSec`. */
+export function calculateRegenHeal(
+  activeBuffs: readonly ActiveBuff[],
+  deltaTimeSec: number,
+): number {
+  if (activeBuffs.length === 0 || deltaTimeSec <= 0) return 0;
+
+  let healAmount = 0;
+  for (const buff of activeBuffs) {
+    const healPerSec = BUFF_DEFINITIONS[buff.type].healPerSec;
+    if (healPerSec !== undefined) {
+      const effectiveDurationSec = Math.min(deltaTimeSec, buff.remainingSec);
+      healAmount += healPerSec * effectiveDurationSec;
+    }
+  }
+  return healAmount;
 }
 
 /**

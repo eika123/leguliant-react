@@ -28,6 +28,9 @@ export interface EnemyDefinition {
   moveSpeedPxPerSec: number;
   stopDistancePx: number;
   runCycleSpeed: number;
+  attackDamage: number;
+  attackDurationSec: number;
+  attackCooldownSec: number;
   hitboxRatios: FigureHitboxRatios;
 }
 
@@ -40,7 +43,23 @@ export interface Enemy {
   maxHp: number;
   walkPhase: number;
   state: EnemyState;
+  isSwinging: boolean;
+  attackElapsedSec: number;
+  attackCooldownRemainingSec: number;
+  hasDealtAttackDamage: boolean;
+  deathElapsedSec: number;
 }
+
+export interface AppliedArrowHit {
+  targetId: string;
+  damage: number;
+  isCrit: boolean;
+  x: number;
+  y: number;
+}
+
+const ENEMY_ATTACK_HIT_TRIGGER_PROGRESS = 0.45;
+export const ENEMY_DEATH_DURATION_SEC = 0.65;
 
 const SPIDER_HITBOX_RATIOS: FigureHitboxRatios = {
   headWidth: 0.28,
@@ -62,6 +81,9 @@ export const ENEMY_DEFINITIONS: Record<EnemyType, EnemyDefinition> = {
     moveSpeedPxPerSec: 65,
     stopDistancePx: 54,
     runCycleSpeed: 1.8,
+    attackDamage: 12,
+    attackDurationSec: 0.36,
+    attackCooldownSec: 1.15,
     hitboxRatios: FIGURE_HITBOX_RATIOS,
   },
   "orc-berserker": {
@@ -74,6 +96,9 @@ export const ENEMY_DEFINITIONS: Record<EnemyType, EnemyDefinition> = {
     moveSpeedPxPerSec: 85,
     stopDistancePx: 54,
     runCycleSpeed: 2.2,
+    attackDamage: 18,
+    attackDurationSec: 0.3,
+    attackCooldownSec: 0.9,
     hitboxRatios: FIGURE_HITBOX_RATIOS,
   },
   "cave-troll": {
@@ -86,6 +111,9 @@ export const ENEMY_DEFINITIONS: Record<EnemyType, EnemyDefinition> = {
     moveSpeedPxPerSec: 40,
     stopDistancePx: 66,
     runCycleSpeed: 1.2,
+    attackDamage: 24,
+    attackDurationSec: 0.5,
+    attackCooldownSec: 1.65,
     hitboxRatios: FIGURE_HITBOX_RATIOS,
   },
   "moss-troll": {
@@ -98,6 +126,9 @@ export const ENEMY_DEFINITIONS: Record<EnemyType, EnemyDefinition> = {
     moveSpeedPxPerSec: 36,
     stopDistancePx: 66,
     runCycleSpeed: 1.1,
+    attackDamage: 26,
+    attackDurationSec: 0.52,
+    attackCooldownSec: 1.75,
     hitboxRatios: FIGURE_HITBOX_RATIOS,
   },
   "forest-spider": {
@@ -110,6 +141,9 @@ export const ENEMY_DEFINITIONS: Record<EnemyType, EnemyDefinition> = {
     moveSpeedPxPerSec: 95,
     stopDistancePx: 48,
     runCycleSpeed: 2.8,
+    attackDamage: 8,
+    attackDurationSec: 0.25,
+    attackCooldownSec: 0.85,
     hitboxRatios: SPIDER_HITBOX_RATIOS,
   },
   "venom-spider": {
@@ -122,6 +156,9 @@ export const ENEMY_DEFINITIONS: Record<EnemyType, EnemyDefinition> = {
     moveSpeedPxPerSec: 105,
     stopDistancePx: 48,
     runCycleSpeed: 3.0,
+    attackDamage: 11,
+    attackDurationSec: 0.24,
+    attackCooldownSec: 0.8,
     hitboxRatios: SPIDER_HITBOX_RATIOS,
   },
 };
@@ -154,6 +191,11 @@ export function createEnemy(
     maxHp: definition.maxHp,
     walkPhase: 0,
     state: "running",
+    isSwinging: false,
+    attackElapsedSec: 0,
+    attackCooldownRemainingSec: 0,
+    hasDealtAttackDamage: false,
+    deathElapsedSec: 0,
   };
 }
 
@@ -217,15 +259,55 @@ export function stepEnemy(
   archerCenterX: number,
   deltaTimeSec: number,
 ): Enemy {
-  if (enemy.state === "dead") return enemy;
+  if (enemy.state === "dead") {
+    return {
+      ...enemy,
+      deathElapsedSec: enemy.deathElapsedSec + deltaTimeSec,
+    };
+  }
 
   const definition = ENEMY_DEFINITIONS[enemy.type];
   const enemyCenterX = getEnemyCenterX(enemy);
   const horizontalGapPx = enemyCenterX - archerCenterX;
   const distanceToStopPx = Math.abs(horizontalGapPx) - definition.stopDistancePx;
+  const nextCooldownSec = Math.max(
+    0,
+    enemy.attackCooldownRemainingSec - deltaTimeSec,
+  );
 
   if (distanceToStopPx <= 0) {
-    return { ...enemy, state: "attacking" };
+    if (!enemy.isSwinging && nextCooldownSec <= 0) {
+      return {
+        ...enemy,
+        state: "attacking",
+        walkPhase: 0,
+        isSwinging: true,
+        attackElapsedSec: 0,
+        attackCooldownRemainingSec: definition.attackCooldownSec,
+        hasDealtAttackDamage: false,
+      };
+    }
+
+    if (enemy.isSwinging) {
+      const nextElapsedSec = enemy.attackElapsedSec + deltaTimeSec;
+      const isFinished = nextElapsedSec >= definition.attackDurationSec;
+      return {
+        ...enemy,
+        state: "attacking",
+        walkPhase: 0,
+        isSwinging: !isFinished,
+        attackElapsedSec: isFinished ? 0 : nextElapsedSec,
+        attackCooldownRemainingSec: nextCooldownSec,
+        hasDealtAttackDamage: isFinished ? false : enemy.hasDealtAttackDamage,
+      };
+    }
+
+    return {
+      ...enemy,
+      state: "attacking",
+      walkPhase: 0,
+      attackCooldownRemainingSec: nextCooldownSec,
+    };
   }
 
   const direction = horizontalGapPx > 0 ? -1 : 1;
@@ -240,16 +322,51 @@ export function stepEnemy(
       ? 0
       : (enemy.walkPhase + deltaTimeSec * definition.runCycleSpeed) % 1,
     state: hasReachedStop ? "attacking" : "running",
+    isSwinging: false,
+    attackElapsedSec: 0,
+    attackCooldownRemainingSec: nextCooldownSec,
+    hasDealtAttackDamage: false,
   };
 }
 
-/** Advances all enemies toward `archerCenterX` by `deltaTimeSec`. */
+/**
+ * Advances all enemies toward `archerCenterX` by `deltaTimeSec` and collects
+ * any melee damage dealt to the player when an enemy swing reaches its hit frame.
+ */
 export function stepEnemies(
   enemies: readonly Enemy[],
   archerCenterX: number,
   deltaTimeSec: number,
-): Enemy[] {
-  return enemies.map((enemy) => stepEnemy(enemy, archerCenterX, deltaTimeSec));
+): { enemies: Enemy[]; playerDamage: number } {
+  let playerDamage = 0;
+  const nextEnemies: Enemy[] = [];
+  for (const enemy of enemies) {
+    const stepped = stepEnemy(enemy, archerCenterX, deltaTimeSec);
+    if (stepped.state === "dead") {
+      if (stepped.deathElapsedSec < ENEMY_DEATH_DURATION_SEC) {
+        nextEnemies.push(stepped);
+      }
+      continue;
+    }
+
+    if (!stepped.isSwinging || stepped.hasDealtAttackDamage) {
+      nextEnemies.push(stepped);
+      continue;
+    }
+
+    const definition = ENEMY_DEFINITIONS[stepped.type];
+    const hitTriggerSec =
+      definition.attackDurationSec * ENEMY_ATTACK_HIT_TRIGGER_PROGRESS;
+    if (stepped.attackElapsedSec >= hitTriggerSec) {
+      playerDamage += definition.attackDamage;
+      nextEnemies.push({ ...stepped, hasDealtAttackDamage: true });
+      continue;
+    }
+
+    nextEnemies.push(stepped);
+  }
+
+  return { enemies: nextEnemies, playerDamage };
 }
 
 /** Calculates integer arrow damage from normalized `impactPower` and struck `hitZone`. */
@@ -265,14 +382,6 @@ export function calculateArrowDamage(
   const zoneMultiplier =
     hitZone === "head" ? ARROW_DAMAGE_CONFIG.headshotMultiplier : 1;
   return Math.round(baseDamage * zoneMultiplier);
-}
-
-export interface AppliedArrowHit {
-  targetId: string;
-  damage: number;
-  isCrit: boolean;
-  x: number;
-  y: number;
 }
 
 /**
@@ -307,6 +416,11 @@ export function applyArrowHits(
   const appliedHits: AppliedArrowHit[] = [];
 
   for (const enemy of enemies) {
+    if (enemy.state === "dead") {
+      survivingEnemies.push(enemy);
+      continue;
+    }
+
     const targetHits = hitsByTargetId.get(enemy.id);
     if (!targetHits) {
       survivingEnemies.push(enemy);
@@ -330,6 +444,71 @@ export function applyArrowHits(
     const nextHp = Math.max(0, enemy.hp - totalDamage);
     if (nextHp <= 0) {
       defeatedEnemyIds.push(enemy.id);
+      survivingEnemies.push({
+        ...enemy,
+        hp: 0,
+        state: "dead",
+        isSwinging: false,
+        deathElapsedSec: 0,
+      });
+    } else {
+      survivingEnemies.push({ ...enemy, hp: nextHp });
+    }
+  }
+
+  return { enemies: survivingEnemies, defeatedEnemyIds, appliedHits };
+}
+
+/**
+ * Applies flat melee blade damage to all enemies hit by a stab, returning the
+ * surviving enemies, defeated IDs, and per-hit damage info for floating text.
+ */
+export function applyMeleeHits(
+  enemies: readonly Enemy[],
+  hitTargetIds: readonly string[],
+  damage: number,
+): {
+  enemies: Enemy[];
+  defeatedEnemyIds: string[];
+  appliedHits: AppliedArrowHit[];
+} {
+  if (hitTargetIds.length === 0) {
+    return {
+      enemies: [...enemies],
+      defeatedEnemyIds: [],
+      appliedHits: [],
+    };
+  }
+
+  const hitSet = new Set(hitTargetIds);
+  const survivingEnemies: Enemy[] = [];
+  const defeatedEnemyIds: string[] = [];
+  const appliedHits: AppliedArrowHit[] = [];
+
+  for (const enemy of enemies) {
+    if (enemy.state === "dead" || !hitSet.has(enemy.id)) {
+      survivingEnemies.push(enemy);
+      continue;
+    }
+
+    appliedHits.push({
+      targetId: enemy.id,
+      damage,
+      isCrit: false,
+      x: getEnemyCenterX(enemy),
+      y: enemy.y,
+    });
+
+    const nextHp = Math.max(0, enemy.hp - damage);
+    if (nextHp <= 0) {
+      defeatedEnemyIds.push(enemy.id);
+      survivingEnemies.push({
+        ...enemy,
+        hp: 0,
+        state: "dead",
+        isSwinging: false,
+        deathElapsedSec: 0,
+      });
     } else {
       survivingEnemies.push({ ...enemy, hp: nextHp });
     }

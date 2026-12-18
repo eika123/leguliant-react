@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 import healthBuffSvg from "../../../icons/buffs/health-buff.svg";
+import regenBuffSvg from "../../../icons/buffs/regen-buff.svg";
 import speedBuffSvg from "../../../icons/buffs/speed-buff.svg";
 import {
   BUFF_DEFINITIONS,
@@ -12,6 +13,7 @@ import "./buff-bar.css";
 const BUFF_ICONS: Record<BuffType, string> = {
   speed: speedBuffSvg,
   health: healthBuffSvg,
+  regen: regenBuffSvg,
 };
 
 const FULL_CIRCLE_DEG = 360;

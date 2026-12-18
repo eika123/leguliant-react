@@ -1,26 +1,43 @@
 .bar {
+  position: relative;
   display: inline-block;
   border-radius: 1em;
+  overflow: hidden;
   background-color: var(--bar-track, #ddd);
-  background-repeat: no-repeat;
-  box-shadow: 4px -40px 60px 5px rgb(26, 117, 206) inset;
-  transition: background-size var(--bar-transition, 0ms) ease-out;
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.45);
+}
+
+.bar-fill {
+  position: absolute;
+  background-color: var(--bar-fill, rgb(0, 63, 126));
+  border-radius: inherit;
 }
 
 .bar-horizontal {
   width: var(--bar-length, 30em);
   height: var(--bar-thickness, 2em);
-  background-image: linear-gradient(var(--bar-fill, #000) 0 0);
-  background-position: left;
-  background-size: clamp(0%, calc(var(--bar-ratio, 0) * 100%), 100%) 100%;
+}
+
+.bar-horizontal .bar-fill {
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: calc(var(--bar-ratio, 0) * 100%);
+  transition: width var(--bar-transition, 0ms) ease-out;
 }
 
 .bar-vertical {
   width: var(--bar-thickness, 2em);
   height: var(--bar-length, 30em);
-  background-image: linear-gradient(var(--bar-fill, #000) 0 0);
-  background-position: bottom;
-  background-size: 100% clamp(0%, calc(var(--bar-ratio, 0) * 100%), 100%);
+  box-shadow: 4px -40px 60px 5px rgb(26, 117, 206) inset;
+}
+
+.bar-vertical .bar-fill {
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: calc(var(--bar-ratio, 0) * 100%);
+  transition: height var(--bar-transition, 0ms) ease-out;
 }
 
 .bar-sm {

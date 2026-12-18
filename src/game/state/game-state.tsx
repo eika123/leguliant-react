@@ -17,6 +17,7 @@ import {
   BUFF_TICK_INTERVAL_MS,
   INITIAL_GROUND_BUFFS,
   MS_PER_SECOND,
+  calculateRegenHeal,
   collectOverlappingBuffs,
   getArcherCenterX,
   getEffectiveChargeDurationMs,
@@ -25,28 +26,47 @@ import {
   type GroundBuff,
 } from "./buffs";
 import {
+  ARCHER_DEATH_DURATION_SEC,
+  MELEE_ATTACK_CONFIG,
   advanceWalkPhase,
   calculateAimAngle,
   createArrow,
   createDamageNumber,
+  createInitialMeleeAttackState,
+  detectMeleeHits,
   getArcherPositionY,
   getGroundY,
+  getMeleeHitbox,
   stepArrows,
   stepDamageNumbers,
+  stepMeleeAttack,
+  tryStartMeleeAttack,
   type ArrowTarget,
   type GameWorldState,
 } from "./combat-simulation";
 import { useKeyHold, usePowerCharge } from "./effects";
 import {
+  ENEMY_DEATH_DURATION_SEC,
   applyArrowHits,
+  applyMeleeHits,
+  createEnemy,
   createInitialEnemies,
   getEnemyHitboxes,
   stepEnemies,
 } from "./enemies";
 import {
+  MISSION_CONFIG,
+  createInitialMissionState,
+  formatMissionClock,
+  stepMission,
+  type MissionState,
+  type MissionStatus,
+} from "./mission";
+import {
   DEFAULT_CHARGE_DURATION_MS,
   GAME_CONTROLS,
   INITIAL_ARCHER_X_PX,
+  PLAYER_HEALTH_CONFIG,
   getMoveDirection,
   limitFrameDeltaSec,
   stepArcherX,
@@ -65,7 +85,8 @@ function buildSortedArrowTargets(
   enemies: GameWorldState["enemies"],
   groundY: number,
 ): ArrowTarget[] {
-  return [...enemies]
+  return enemies
+    .filter((enemy) => enemy.state !== "dead")
     .sort((first, second) => first.x - second.x)
     .map((enemy) => ({
       id: enemy.id,
@@ -89,6 +110,13 @@ function GameState({
     ...INITIAL_GROUND_BUFFS,
   ]);
   const [activeBuffs, setActiveBuffs] = useState<ActiveBuff[]>([]);
+  const [archerHp, setArcherHp] = useState<number>(PLAYER_HEALTH_CONFIG.maxHp);
+  const [missionSecondsLeft, setMissionSecondsLeft] = useState<number>(
+    MISSION_CONFIG.durationSec,
+  );
+  const [enemiesDefeated, setEnemiesDefeated] = useState<number>(0);
+  const [missionStatus, setMissionStatus] = useState<MissionStatus>("active");
+  const isMissionOver = missionStatus !== "active";
 
   const isCharging = useKeyHold(GAME_CONTROLS.chargeKey);
   const effectiveChargeDurationMs = getEffectiveChargeDurationMs(
@@ -115,6 +143,8 @@ function GameState({
     enemies: createInitialEnemies(width, groundY),
     arrows: [],
     damageNumbers: [],
+    meleeAttack: createInitialMeleeAttackState(),
+    archerDeathElapsedSec: 0,
     groundBuffs: [...INITIAL_GROUND_BUFFS],
     elapsedTimeSec: 0,
   });
@@ -125,9 +155,13 @@ function GameState({
   const previousPhaseRef = useRef<ChargePhase>(phase);
   const chargePowerRef = useRef(0);
   const activeBuffsRef = useRef<ActiveBuff[]>(activeBuffs);
+  const archerHpRef = useRef<number>(archerHp);
+  const missionRef = useRef<MissionState>(createInitialMissionState());
+  const regenHealBufferRef = useRef<number>(0);
   const moveDirectionRef = useRef(moveDirection);
 
   activeBuffsRef.current = activeBuffs;
+  archerHpRef.current = archerHp;
   moveDirectionRef.current = moveDirection;
   worldRef.current.groundY = groundY;
   worldRef.current.archerY = archerY;
@@ -137,6 +171,61 @@ function GameState({
   const handleAimTargetChange = useCallback((target: Point | null) => {
     aimTargetRef.current = target;
   }, []);
+
+  const restartGame = useCallback(() => {
+    worldRef.current = {
+      archerX: INITIAL_ARCHER_X_PX,
+      archerY,
+      moveDirection: 0,
+      walkPhase: 0,
+      aimAngleRad: DEFAULT_AIM_ANGLE_RAD,
+      groundY,
+      enemies: createInitialEnemies(width, groundY),
+      arrows: [],
+      damageNumbers: [],
+      meleeAttack: createInitialMeleeAttackState(),
+      archerDeathElapsedSec: 0,
+      groundBuffs: [...INITIAL_GROUND_BUFFS],
+      elapsedTimeSec: 0,
+    };
+    activeBuffsRef.current = [];
+    archerHpRef.current = PLAYER_HEALTH_CONFIG.maxHp;
+    missionRef.current = createInitialMissionState();
+    regenHealBufferRef.current = 0;
+    chargePowerRef.current = 0;
+    setGroundBuffs([...INITIAL_GROUND_BUFFS]);
+    setActiveBuffs([]);
+    setArcherHp(PLAYER_HEALTH_CONFIG.maxHp);
+    setMissionSecondsLeft(MISSION_CONFIG.durationSec);
+    setEnemiesDefeated(0);
+    setMissionStatus("active");
+  }, [archerY, groundY, width]);
+
+  // Trigger twin-blade melee stab on KeyF press, or restart on KeyR when the mission ends.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.repeat) return;
+      if (
+        event.code === GAME_CONTROLS.restartKey &&
+        missionRef.current.status !== "active"
+      ) {
+        restartGame();
+        return;
+      }
+      if (
+        event.code !== GAME_CONTROLS.meleeKey ||
+        missionRef.current.status !== "active"
+      ) {
+        return;
+      }
+      worldRef.current.meleeAttack = tryStartMeleeAttack(
+        worldRef.current.meleeAttack,
+      );
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [restartGame]);
 
   // Spawn an arrow when the player releases a charged draw.
   useEffect(() => {
@@ -185,6 +274,72 @@ function GameState({
       const world = worldRef.current;
       world.elapsedTimeSec = nowMs / MS_PER_SECOND;
 
+      if (missionRef.current.status !== "active") {
+        world.damageNumbers = stepDamageNumbers(
+          world.damageNumbers,
+          deltaTimeSec,
+        );
+        if (missionRef.current.status === "defeated") {
+          world.archerDeathElapsedSec = Math.min(
+            ARCHER_DEATH_DURATION_SEC,
+            world.archerDeathElapsedSec + deltaTimeSec,
+          );
+        }
+        world.enemies = world.enemies
+          .map((enemy) =>
+            enemy.state === "dead"
+              ? { ...enemy, deathElapsedSec: enemy.deathElapsedSec + deltaTimeSec }
+              : enemy,
+          )
+          .filter(
+            (enemy) =>
+              enemy.state !== "dead" ||
+              enemy.deathElapsedSec < ENEMY_DEATH_DURATION_SEC,
+          );
+        animationFrameId = requestAnimationFrame(stepFrame);
+        return;
+      }
+
+      const previousMission = missionRef.current;
+      const previousWholeSeconds = Math.ceil(previousMission.remainingSec);
+      const livingEnemyCount = world.enemies.filter(
+        (enemy) => enemy.state !== "dead",
+      ).length;
+      const { state: steppedMission, spawnType } = stepMission(
+        previousMission,
+        deltaTimeSec,
+        livingEnemyCount,
+        archerHpRef.current > 0,
+      );
+      missionRef.current = steppedMission;
+
+      const nextWholeSeconds = Math.ceil(steppedMission.remainingSec);
+      if (nextWholeSeconds !== previousWholeSeconds) {
+        setMissionSecondsLeft(nextWholeSeconds);
+      }
+      if (steppedMission.status !== previousMission.status) {
+        setMissionStatus(steppedMission.status);
+      }
+
+      if (spawnType) {
+        const spawnedEnemy = createEnemy(
+          `enemy-${previousMission.nextEnemyId}`,
+          spawnType,
+          width + MISSION_CONFIG.spawnOffscreenOffsetPx,
+          world.groundY,
+        );
+        world.enemies = [...world.enemies, spawnedEnemy];
+      }
+
+      if (steppedMission.status !== "active") {
+        world.damageNumbers = stepDamageNumbers(
+          world.damageNumbers,
+          deltaTimeSec,
+        );
+        animationFrameId = requestAnimationFrame(stepFrame);
+        return;
+      }
+
       const currentMoveDirection = moveDirectionRef.current;
       const previousArcherX = world.archerX;
       world.archerX = stepArcherX(
@@ -201,6 +356,8 @@ function GameState({
         deltaTimeSec,
       );
 
+      const pendingCombatTexts: ReturnType<typeof createDamageNumber>[] = [];
+
       if (world.groundBuffs.length > 0) {
         const pickupResult = collectOverlappingBuffs(
           world.archerX,
@@ -213,6 +370,27 @@ function GameState({
           activeBuffsRef.current = pickupResult.activeBuffs;
           setGroundBuffs(pickupResult.remainingGroundBuffs);
           setActiveBuffs(pickupResult.activeBuffs);
+          if (pickupResult.instantHealAmount > 0) {
+            const healedHp = Math.min(
+              PLAYER_HEALTH_CONFIG.maxHp,
+              archerHpRef.current + pickupResult.instantHealAmount,
+            );
+            const actualHeal = healedHp - archerHpRef.current;
+            archerHpRef.current = healedHp;
+            setArcherHp(healedHp);
+            pendingCombatTexts.push(
+              createDamageNumber(
+                nextDamageNumberIdRef.current++,
+                actualHeal > 0 ? actualHeal : pickupResult.instantHealAmount,
+                getArcherCenterX(world.archerX, ELF_ARCHER_RIG.width),
+                world.archerY,
+                false,
+                0,
+                false,
+                true,
+              ),
+            );
+          }
         }
       }
 
@@ -232,11 +410,61 @@ function GameState({
         world.archerX,
         ELF_ARCHER_RIG.width,
       );
-      const movedEnemies = stepEnemies(
+      const { enemies: movedEnemies, playerDamage } = stepEnemies(
         world.enemies,
         archerCenterX,
         deltaTimeSec,
       );
+
+      if (playerDamage > 0) {
+        const nextArcherHp = Math.max(0, archerHpRef.current - playerDamage);
+        archerHpRef.current = nextArcherHp;
+        setArcherHp(nextArcherHp);
+        pendingCombatTexts.push(
+          createDamageNumber(
+            nextDamageNumberIdRef.current++,
+            playerDamage,
+            archerCenterX,
+            world.archerY,
+            false,
+            undefined,
+            true,
+          ),
+        );
+      }
+
+      const regenDelta = calculateRegenHeal(
+        activeBuffsRef.current,
+        deltaTimeSec,
+      );
+      if (regenDelta > 0 && archerHpRef.current < PLAYER_HEALTH_CONFIG.maxHp) {
+        regenHealBufferRef.current += regenDelta;
+        const wholeHeal = Math.floor(regenHealBufferRef.current);
+        if (wholeHeal >= 1) {
+          regenHealBufferRef.current -= wholeHeal;
+          const nextHp = Math.min(
+            PLAYER_HEALTH_CONFIG.maxHp,
+            archerHpRef.current + wholeHeal,
+          );
+          const actualHeal = nextHp - archerHpRef.current;
+          archerHpRef.current = nextHp;
+          setArcherHp(nextHp);
+          if (actualHeal > 0) {
+            pendingCombatTexts.push(
+              createDamageNumber(
+                nextDamageNumberIdRef.current++,
+                actualHeal,
+                archerCenterX,
+                world.archerY,
+                false,
+                undefined,
+                false,
+                true,
+              ),
+            );
+          }
+        }
+      }
 
       const targets = buildSortedArrowTargets(movedEnemies, world.groundY);
       const { arrows: nextArrows, hitEvents } = stepArrows(
@@ -248,30 +476,76 @@ function GameState({
       );
       world.arrows = nextArrows;
 
-      const { enemies: survivingEnemies, appliedHits } = applyArrowHits(
-        movedEnemies,
-        hitEvents,
-      );
-      world.enemies = survivingEnemies;
+      const {
+        enemies: arrowHitEnemies,
+        defeatedEnemyIds: arrowDefeatedIds,
+        appliedHits: arrowAppliedHits,
+      } = applyArrowHits(movedEnemies, hitEvents);
+
+      let nextMeleeAttack = stepMeleeAttack(world.meleeAttack, deltaTimeSec);
+      let finalEnemies = arrowHitEnemies;
+      const allAppliedHits = [...arrowAppliedHits];
+      let newlyDefeatedCount = arrowDefeatedIds.length;
+
+      if (
+        nextMeleeAttack.isActive &&
+        !nextMeleeAttack.hasDealtDamage &&
+        nextMeleeAttack.elapsedSec >=
+          nextMeleeAttack.durationSec * MELEE_ATTACK_CONFIG.hitTriggerProgress
+      ) {
+        nextMeleeAttack = { ...nextMeleeAttack, hasDealtDamage: true };
+        const meleeHitbox = getMeleeHitbox(
+          world.archerX,
+          world.archerY,
+          ELF_ARCHER_RIG.width,
+          ELF_ARCHER_RIG.height,
+        );
+        const meleeTargets = buildSortedArrowTargets(
+          finalEnemies,
+          world.groundY,
+        );
+        const meleeHitIds = detectMeleeHits(meleeHitbox, meleeTargets);
+        const {
+          enemies: meleeHitEnemies,
+          defeatedEnemyIds: meleeDefeatedIds,
+          appliedHits: meleeAppliedHits,
+        } = applyMeleeHits(finalEnemies, meleeHitIds, MELEE_ATTACK_CONFIG.damage);
+        finalEnemies = meleeHitEnemies;
+        newlyDefeatedCount += meleeDefeatedIds.length;
+        allAppliedHits.push(...meleeAppliedHits);
+      }
+
+      if (newlyDefeatedCount > 0) {
+        const nextDefeatedTotal =
+          missionRef.current.enemiesDefeated + newlyDefeatedCount;
+        missionRef.current = {
+          ...missionRef.current,
+          enemiesDefeated: nextDefeatedTotal,
+        };
+        setEnemiesDefeated(nextDefeatedTotal);
+      }
+
+      world.meleeAttack = nextMeleeAttack;
+      world.enemies = finalEnemies;
 
       const steppedNumbers = stepDamageNumbers(
         world.damageNumbers,
         deltaTimeSec,
       );
-      if (appliedHits.length > 0) {
-        const spawnedNumbers = appliedHits.map((hit) =>
-          createDamageNumber(
-            nextDamageNumberIdRef.current++,
-            hit.damage,
-            hit.x,
-            hit.y,
-            hit.isCrit,
-          ),
-        );
-        world.damageNumbers = [...steppedNumbers, ...spawnedNumbers];
-      } else {
-        world.damageNumbers = steppedNumbers;
-      }
+      const spawnedNumbers = allAppliedHits.map((hit) =>
+        createDamageNumber(
+          nextDamageNumberIdRef.current++,
+          hit.damage,
+          hit.x,
+          hit.y,
+          hit.isCrit,
+        ),
+      );
+      spawnedNumbers.push(...pendingCombatTexts);
+      world.damageNumbers =
+        spawnedNumbers.length > 0
+          ? [...steppedNumbers, ...spawnedNumbers]
+          : steppedNumbers;
 
       animationFrameId = requestAnimationFrame(stepFrame);
     };
@@ -302,7 +576,109 @@ function GameState({
         <Bar value={power} orientation="vertical" />
       </div>
       <div style={{ position: "relative" }}>
+        <div
+          style={{
+            position: "absolute",
+            top: 12,
+            right: 12,
+            zIndex: 10,
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "flex-end",
+            gap: 4,
+            pointerEvents: "none",
+          }}
+        >
+          <Bar
+            value={archerHp}
+            max={PLAYER_HEALTH_CONFIG.maxHp}
+            orientation="horizontal"
+            size="md"
+            fillColor="#dc2626"
+            trackColor="#0f172a"
+            transitionMs={120}
+          />
+          <span
+            style={{
+              fontFamily: "ui-sans-serif, system-ui, -apple-system, sans-serif",
+              fontSize: 12,
+              fontWeight: 700,
+              color: "#f8fafc",
+              textShadow: "0 1px 2px rgba(0, 0, 0, 0.9)",
+            }}
+          >
+            {archerHp} / {PLAYER_HEALTH_CONFIG.maxHp} HP
+          </span>
+        </div>
+        <div
+          style={{
+            position: "absolute",
+            top: 12,
+            left: "50%",
+            transform: "translateX(-50%)",
+            zIndex: 10,
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            gap: 2,
+            pointerEvents: "none",
+          }}
+        >
+          <span
+            style={{
+              fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
+              fontSize: 24,
+              fontWeight: 800,
+              color: missionSecondsLeft <= 15 ? "#facc15" : "#f8fafc",
+              textShadow: "0 2px 4px rgba(0, 0, 0, 0.9)",
+            }}
+          >
+            {formatMissionClock(missionSecondsLeft)}
+          </span>
+          <span
+            style={{
+              fontFamily: "ui-sans-serif, system-ui, -apple-system, sans-serif",
+              fontSize: 12,
+              fontWeight: 700,
+              color: "#cbd5e1",
+              textShadow: "0 1px 2px rgba(0, 0, 0, 0.9)",
+            }}
+          >
+            Defeated: {enemiesDefeated}
+          </span>
+        </div>
         <BuffBar activeBuffs={activeBuffs} />
+        {isMissionOver && (
+          <div
+            style={{
+              position: "absolute",
+              inset: 0,
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 8,
+              background: "rgba(2, 6, 23, 0.58)",
+              color: missionStatus === "victory" ? "#4ade80" : "#f8fafc",
+              fontFamily: "ui-sans-serif, system-ui, -apple-system, sans-serif",
+              fontSize: 30,
+              fontWeight: 800,
+              textShadow: "0 2px 6px rgba(0, 0, 0, 0.9)",
+              zIndex: 20,
+              pointerEvents: "none",
+            }}
+          >
+            <span>
+              {missionStatus === "victory"
+                ? `Victory! Survived ${formatMissionClock(MISSION_CONFIG.durationSec)}`
+                : "Defeated"}
+            </span>
+            <span style={{ fontSize: 18, color: "#e2e8f0", fontWeight: 700 }}>
+              Enemies Defeated: {enemiesDefeated} — Press R to{" "}
+              {missionStatus === "victory" ? "Play Again" : "Restart"}
+            </span>
+          </div>
+        )}
         <GameCanvas
           worldRef={worldRef}
           power={power}

@@ -1,13 +1,16 @@
 import { describe, expect, test } from "bun:test";
 import {
   ARROW_DAMAGE_CONFIG,
+  ENEMY_DEATH_DURATION_SEC,
   ENEMY_DEFINITIONS,
   applyArrowHits,
+  applyMeleeHits,
   calculateArrowDamage,
   createEnemy,
   createInitialEnemies,
   getEnemyCenterX,
   getEnemyHitboxes,
+  stepEnemies,
   stepEnemy,
 } from "./enemies";
 
@@ -97,11 +100,24 @@ describe("enemies state logic", () => {
     );
 
     expect(result.defeatedEnemyIds).toEqual(["orc-1"]);
-    expect(result.enemies.length).toBe(1);
-    expect(result.enemies[0]!.id).toBe("troll-1");
-    expect(result.enemies[0]!.hp).toBe(
+    expect(result.enemies.length).toBe(2);
+    const dyingOrc = result.enemies.find((enemy) => enemy.id === "orc-1")!;
+    expect(dyingOrc.state).toBe("dead");
+    expect(dyingOrc.hp).toBe(0);
+
+    const survivingTroll = result.enemies.find(
+      (enemy) => enemy.id === "troll-1",
+    )!;
+    expect(survivingTroll.hp).toBe(
       troll.maxHp - ARROW_DAMAGE_CONFIG.maxBodyDamage,
     );
+
+    const fadedOut = stepEnemies(
+      result.enemies,
+      80,
+      ENEMY_DEATH_DURATION_SEC,
+    );
+    expect(fadedOut.enemies.map((enemy) => enemy.id)).toEqual(["troll-1"]);
     expect(result.appliedHits).toEqual([
       {
         targetId: "orc-1",
@@ -118,5 +134,52 @@ describe("enemies state logic", () => {
         y: troll.y,
       },
     ]);
+  });
+
+  test("applies melee damage to hit enemies and removes defeated ones", () => {
+    const orc = createEnemy("orc-1", "orc-grunt", 150, 500);
+    const woundedOrc = { ...orc, hp: 30 };
+
+    const result = applyMeleeHits([woundedOrc], ["orc-1"], 38);
+    expect(result.defeatedEnemyIds).toEqual(["orc-1"]);
+    expect(result.enemies.length).toBe(1);
+    expect(result.enemies[0]!.state).toBe("dead");
+    expect(result.enemies[0]!.hp).toBe(0);
+    expect(result.appliedHits).toEqual([
+      {
+        targetId: "orc-1",
+        damage: 38,
+        isCrit: false,
+        x: getEnemyCenterX(woundedOrc),
+        y: woundedOrc.y,
+      },
+    ]);
+  });
+
+  test("swings at the elf when in range and deals damage once per swing", () => {
+    const definition = ENEMY_DEFINITIONS["orc-grunt"];
+    const archerCenterX = 80;
+    const orcAtRange = createEnemy(
+      "orc-1",
+      "orc-grunt",
+      archerCenterX + definition.stopDistancePx - definition.widthPx / 2,
+      500,
+    );
+
+    const swingStart = stepEnemies([orcAtRange], archerCenterX, 0.05);
+    expect(swingStart.enemies[0]!.isSwinging).toBe(true);
+    expect(swingStart.playerDamage).toBe(0);
+
+    const hitStep = stepEnemies(
+      swingStart.enemies,
+      archerCenterX,
+      definition.attackDurationSec * 0.5,
+    );
+    expect(hitStep.playerDamage).toBe(definition.attackDamage);
+    expect(hitStep.enemies[0]!.hasDealtAttackDamage).toBe(true);
+
+    // No duplicate damage during the same swing
+    const followUp = stepEnemies(hitStep.enemies, archerCenterX, 0.05);
+    expect(followUp.playerDamage).toBe(0);
   });
 });

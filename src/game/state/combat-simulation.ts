@@ -72,8 +72,19 @@ export interface DamageNumber {
   velocityX: number;
   velocityY: number;
   isCrit: boolean;
+  isPlayerDamage: boolean;
+  isHeal: boolean;
   elapsedSec: number;
   lifetimeSec: number;
+}
+
+export interface MeleeAttackState {
+  isActive: boolean;
+  elapsedSec: number;
+  durationSec: number;
+  cooldownRemainingSec: number;
+  bladeSide: "front" | "back";
+  hasDealtDamage: boolean;
 }
 
 export interface GameWorldState {
@@ -86,6 +97,8 @@ export interface GameWorldState {
   enemies: Enemy[];
   arrows: Arrow[];
   damageNumbers: DamageNumber[];
+  meleeAttack: MeleeAttackState;
+  archerDeathElapsedSec: number;
   groundBuffs: GroundBuff[];
   elapsedTimeSec: number;
 }
@@ -138,6 +151,19 @@ export const DAMAGE_NUMBER_CONFIG = {
   gravityPxPerSec2: 40,
   spawnOffsetAboveHeadPx: 18,
   horizontalSpreadSpeedPxPerSec: 22,
+} as const;
+
+export const ARCHER_DEATH_DURATION_SEC = 0.55;
+
+export const MELEE_ATTACK_CONFIG = {
+  durationSec: 0.24,
+  cooldownSec: 0.32,
+  damage: 38,
+  hitTriggerProgress: 0.35,
+  reachPx: 68,
+  hitboxOffsetX: -12,
+  hitboxTopRatio: 0.2,
+  hitboxHeightRatio: 0.65,
 } as const;
 
 /** Returns the vertical Y coordinate of the ground line for a canvas height in pixels. */
@@ -423,6 +449,8 @@ export function createDamageNumber(
   y: number,
   isCrit: boolean,
   spreadFactor: number = Math.random() * 2 - 1,
+  isPlayerDamage = false,
+  isHeal = false,
 ): DamageNumber {
   const lifetimeSec = isCrit
     ? DAMAGE_NUMBER_CONFIG.critLifetimeSec
@@ -440,6 +468,8 @@ export function createDamageNumber(
       spreadFactor * DAMAGE_NUMBER_CONFIG.horizontalSpreadSpeedPxPerSec,
     velocityY: -riseSpeedPxPerSec,
     isCrit,
+    isPlayerDamage,
+    isHeal,
     elapsedSec: 0,
     lifetimeSec,
   };
@@ -468,6 +498,104 @@ export function stepDamageNumbers(
   }
 
   return nextNumbers;
+}
+
+/** Returns `true` when two axis-aligned hitboxes overlap. */
+export function doHitboxesOverlap(first: Hitbox, second: Hitbox): boolean {
+  return (
+    first.x <= second.x + second.width &&
+    first.x + first.width >= second.x &&
+    first.y <= second.y + second.height &&
+    first.y + first.height >= second.y
+  );
+}
+
+/** Creates the initial idle melee attack state. */
+export function createInitialMeleeAttackState(): MeleeAttackState {
+  return {
+    isActive: false,
+    elapsedSec: 0,
+    durationSec: MELEE_ATTACK_CONFIG.durationSec,
+    cooldownRemainingSec: 0,
+    bladeSide: "front",
+    hasDealtDamage: false,
+  };
+}
+
+/** Starts a new twin-blade stab if idle and off cooldown, alternating the active blade. */
+export function tryStartMeleeAttack(state: MeleeAttackState): MeleeAttackState {
+  if (state.isActive || state.cooldownRemainingSec > 0) {
+    return state;
+  }
+
+  return {
+    isActive: true,
+    elapsedSec: 0,
+    durationSec: MELEE_ATTACK_CONFIG.durationSec,
+    cooldownRemainingSec: MELEE_ATTACK_CONFIG.cooldownSec,
+    bladeSide: state.bladeSide === "front" ? "back" : "front",
+    hasDealtDamage: false,
+  };
+}
+
+/** Advances the melee attack timer and cooldown by `deltaTimeSec`. */
+export function stepMeleeAttack(
+  state: MeleeAttackState,
+  deltaTimeSec: number,
+): MeleeAttackState {
+  const nextCooldownSec = Math.max(0, state.cooldownRemainingSec - deltaTimeSec);
+  if (!state.isActive) {
+    return { ...state, cooldownRemainingSec: nextCooldownSec };
+  }
+
+  const nextElapsedSec = state.elapsedSec + deltaTimeSec;
+  if (nextElapsedSec >= state.durationSec) {
+    return {
+      ...state,
+      isActive: false,
+      elapsedSec: 0,
+      cooldownRemainingSec: nextCooldownSec,
+      hasDealtDamage: false,
+    };
+  }
+
+  return {
+    ...state,
+    elapsedSec: nextElapsedSec,
+    cooldownRemainingSec: nextCooldownSec,
+  };
+}
+
+/** Computes the forward stab hitbox in front of the archer sprite. */
+export function getMeleeHitbox(
+  archerX: number,
+  archerY: number,
+  rigWidthPx: number,
+  rigHeightPx: number,
+): Hitbox {
+  return {
+    x: archerX + rigWidthPx * 0.5 + MELEE_ATTACK_CONFIG.hitboxOffsetX,
+    y: archerY + rigHeightPx * MELEE_ATTACK_CONFIG.hitboxTopRatio,
+    width: rigWidthPx * 0.5 + MELEE_ATTACK_CONFIG.reachPx,
+    height: rigHeightPx * MELEE_ATTACK_CONFIG.hitboxHeightRatio,
+  };
+}
+
+/** Returns IDs of all targets whose head or body hitbox overlaps the melee stab hitbox. */
+export function detectMeleeHits(
+  meleeHitbox: Hitbox,
+  targets: readonly ArrowTarget[],
+): string[] {
+  const hitIds: string[] = [];
+  for (const target of targets) {
+    if (
+      doHitboxesOverlap(meleeHitbox, target.hitboxes.head) ||
+      doHitboxesOverlap(meleeHitbox, target.hitboxes.body)
+    ) {
+      hitIds.push(target.id);
+    }
+  }
+  return hitIds;
 }
 
 /**

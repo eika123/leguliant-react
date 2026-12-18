@@ -11,6 +11,7 @@ import {
   type FigureHitboxes,
 } from "../state/combat-simulation";
 import {
+  ENEMY_DEATH_DURATION_SEC,
   ENEMY_DEFINITIONS,
   getEnemyHitboxes,
   type Enemy,
@@ -39,6 +40,8 @@ const SCENE_STYLE_CONFIG = {
   enemyShadowRadiusY: 6,
   enemyRunBobAmplitudePx: 4,
   enemyRunRockAmplitudeRad: 0.045,
+  enemySwingLungePx: 18,
+  enemySwingTiltRad: 0.18,
   enemyHealthBarOffsetY: 10,
   enemyHealthBarHeightPx: 6,
   enemyHealthBarWidthRatio: 0.65,
@@ -50,6 +53,8 @@ const SCENE_STYLE_CONFIG = {
   damageCritFontSizePx: 26,
   damageNormalColor: "#fef9c3",
   damageCritColor: "#facc15",
+  damagePlayerColor: "#f87171",
+  damageHealColor: "#4ade80",
   damageOutlineColor: "#0f172a",
   damageOutlineWidthPx: 4,
   damageCritPopDurationSec: 0.14,
@@ -97,7 +102,7 @@ function drawEnemyHealthBar(
   enemy: Enemy,
   widthPx: number,
 ): void {
-  if (enemy.hp >= enemy.maxHp) return;
+  if (enemy.state === "dead" || enemy.hp >= enemy.maxHp) return;
 
   const barWidthPx = widthPx * SCENE_STYLE_CONFIG.enemyHealthBarWidthRatio;
   const barX = enemy.x + (widthPx - barWidthPx) / 2;
@@ -145,22 +150,47 @@ export function drawEnemies(
     const definition = ENEMY_DEFINITIONS[enemy.type];
     const centerX = enemy.x + definition.widthPx / 2;
     const isRunning = enemy.state === "running";
+    const isDead = enemy.state === "dead";
+    const deathProgress = isDead
+      ? Math.min(1, enemy.deathElapsedSec / ENEMY_DEATH_DURATION_SEC)
+      : 0;
+    // Tip backward over the first 45%, then fade smoothly out over the rest
+    const fallProgress = Math.min(1, deathProgress / 0.45);
+    const easedFall = 1 - (1 - fallProgress) * (1 - fallProgress);
+    const deathAlpha =
+      deathProgress <= 0.45 ? 1 : Math.max(0, 1 - (deathProgress - 0.45) / 0.55);
+
     const bobY = isRunning
       ? -Math.abs(Math.sin(enemy.walkPhase * Math.PI * 2)) *
         SCENE_STYLE_CONFIG.enemyRunBobAmplitudePx
       : 0;
-    const rockAngleRad = isRunning
-      ? Math.sin(enemy.walkPhase * Math.PI * 2) *
-        SCENE_STYLE_CONFIG.enemyRunRockAmplitudeRad
+    const swingProgress =
+      enemy.isSwinging && definition.attackDurationSec > 0
+        ? enemy.attackElapsedSec / definition.attackDurationSec
+        : 0;
+    const swingThrust = enemy.isSwinging
+      ? Math.sin(swingProgress * Math.PI)
       : 0;
+    const swingOffsetX = -swingThrust * SCENE_STYLE_CONFIG.enemySwingLungePx;
+    const rockAngleRad = isDead
+      ? easedFall * (Math.PI / 2)
+      : enemy.isSwinging
+        ? -swingThrust * SCENE_STYLE_CONFIG.enemySwingTiltRad
+        : isRunning
+          ? Math.sin(enemy.walkPhase * Math.PI * 2) *
+            SCENE_STYLE_CONFIG.enemyRunRockAmplitudeRad
+          : 0;
 
     ctx.save();
+    ctx.globalAlpha = deathAlpha;
     ctx.fillStyle = SCENE_STYLE_CONFIG.enemyShadowColor;
     ctx.beginPath();
     ctx.ellipse(
-      centerX,
+      centerX + swingOffsetX * 0.5,
       groundY + 2,
-      definition.widthPx * SCENE_STYLE_CONFIG.enemyShadowWidthRatio,
+      definition.widthPx *
+        SCENE_STYLE_CONFIG.enemyShadowWidthRatio *
+        (1 + easedFall * 0.35),
       SCENE_STYLE_CONFIG.enemyShadowRadiusY,
       0,
       0,
@@ -170,8 +200,9 @@ export function drawEnemies(
     ctx.restore();
 
     ctx.save();
+    ctx.globalAlpha = deathAlpha;
     const pivotY = enemy.y + definition.heightPx;
-    ctx.translate(centerX, pivotY + bobY);
+    ctx.translate(centerX + swingOffsetX, pivotY + bobY - easedFall * 8);
     if (rockAngleRad !== 0) {
       ctx.rotate(rockAngleRad);
     }
@@ -186,7 +217,7 @@ export function drawEnemies(
 
     drawEnemyHealthBar(ctx, enemy, definition.widthPx);
 
-    if (shouldShowHitboxes) {
+    if (shouldShowHitboxes && !isDead) {
       drawFigureHitboxes(ctx, getEnemyHitboxes(enemy, groundY));
     }
   }
@@ -325,7 +356,7 @@ export function drawDamageNumbers(
     const fontSizePx = entry.isCrit
       ? SCENE_STYLE_CONFIG.damageCritFontSizePx
       : SCENE_STYLE_CONFIG.damageNormalFontSizePx;
-    const text = String(entry.value);
+    const text = entry.isHeal ? `+${entry.value}` : String(entry.value);
 
     ctx.save();
     ctx.globalAlpha = alpha;
@@ -335,9 +366,13 @@ export function drawDamageNumbers(
     ctx.strokeStyle = SCENE_STYLE_CONFIG.damageOutlineColor;
     ctx.lineWidth = SCENE_STYLE_CONFIG.damageOutlineWidthPx;
     ctx.strokeText(text, 0, 0);
-    ctx.fillStyle = entry.isCrit
-      ? SCENE_STYLE_CONFIG.damageCritColor
-      : SCENE_STYLE_CONFIG.damageNormalColor;
+    ctx.fillStyle = entry.isHeal
+      ? SCENE_STYLE_CONFIG.damageHealColor
+      : entry.isPlayerDamage
+        ? SCENE_STYLE_CONFIG.damagePlayerColor
+        : entry.isCrit
+          ? SCENE_STYLE_CONFIG.damageCritColor
+          : SCENE_STYLE_CONFIG.damageNormalColor;
     ctx.fillText(text, 0, 0);
     ctx.restore();
   }

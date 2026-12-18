@@ -49,7 +49,9 @@ export function Bar({
       aria-valuemax={max}
       className={classes}
       style={style}
-    />
+    >
+      <div className="bar-fill" />
+    </div>
   );
 }
 

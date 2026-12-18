@@ -8,6 +8,7 @@ import elvenLongbowSvg from "../../../icons/archer/bows/elven-longbow.svg";
 import arrowSvg from "../../../icons/archer/arrow.svg";
 import speedBuffSvg from "../../../icons/buffs/speed-buff.svg";
 import healthBuffSvg from "../../../icons/buffs/health-buff.svg";
+import regenBuffSvg from "../../../icons/buffs/regen-buff.svg";
 import orcGruntSvg from "../../../icons/monsters/orcs/orc-grunt.svg";
 import orcBerserkerSvg from "../../../icons/monsters/orcs/orc-berserker.svg";
 import caveTrollSvg from "../../../icons/monsters/trolls/cave-troll.svg";
@@ -17,6 +18,7 @@ import venomSpiderSvg from "../../../icons/monsters/spiders/venom-spider.svg";
 import type { Point } from "../math";
 import type { BuffType } from "../state/buffs";
 import {
+  ARCHER_DEATH_DURATION_SEC,
   DEFAULT_CANVAS_HEIGHT_PX,
   DEFAULT_CANVAS_WIDTH_PX,
   mapClientPointToCanvas,
@@ -147,6 +149,7 @@ export function GameCanvas({
       buffs: {
         speed: loadImage(speedBuffSvg),
         health: loadImage(healthBuffSvg),
+        regen: loadImage(regenBuffSvg),
       },
       enemies: {
         "orc-grunt": loadImage(orcGruntSvg),
@@ -194,6 +197,10 @@ export function GameCanvas({
       );
 
       if (sprites) {
+        const meleeProgress =
+          world.meleeAttack.durationSec > 0
+            ? world.meleeAttack.elapsedSec / world.meleeAttack.durationSec
+            : 0;
         renderArcher({
           ctx,
           bodyImg: sprites.archer,
@@ -209,6 +216,15 @@ export function GameCanvas({
           isCharging: currentPhase === "charging",
           walkPhase: world.walkPhase,
           moveDir: world.moveDirection,
+          meleePose: {
+            isActive: world.meleeAttack.isActive,
+            progress: meleeProgress,
+            bladeSide: world.meleeAttack.bladeSide,
+          },
+          deathProgress:
+            ARCHER_DEATH_DURATION_SEC > 0
+              ? world.archerDeathElapsedSec / ARCHER_DEATH_DURATION_SEC
+              : 0,
           bow: BOW_CONFIGS[currentBowId],
         });
       }
@@ -229,8 +245,10 @@ export function GameCanvas({
         ELF_ARCHER_RIG,
         torsoScaleX,
       );
-      const aimOrigin = getBowPivot(frontShoulder, world.aimAngleRad);
-      drawAimGuide(ctx, aimOrigin, world.aimAngleRad);
+      if (!world.meleeAttack.isActive && world.archerDeathElapsedSec <= 0) {
+        const aimOrigin = getBowPivot(frontShoulder, world.aimAngleRad);
+        drawAimGuide(ctx, aimOrigin, world.aimAngleRad);
+      }
       drawArrows(ctx, sprites?.arrow, world.arrows);
       drawDamageNumbers(ctx, world.damageNumbers);
 

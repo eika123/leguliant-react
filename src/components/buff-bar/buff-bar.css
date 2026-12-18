@@ -42,6 +42,13 @@
     0 2px 6px rgba(0, 0, 0, 0.55);
 }
 
+.buff-icon-frame--regen {
+  border-color: #facc15;
+  box-shadow:
+    0 0 10px rgba(74, 222, 128, 0.55),
+    0 2px 6px rgba(0, 0, 0, 0.55);
+}
+
 .buff-icon-image {
   width: 100%;
   height: 100%;

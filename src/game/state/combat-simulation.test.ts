@@ -4,18 +4,25 @@ import { STRIDE_LENGTH_PX } from "../canvas/run-cycle";
 import {
   ARROW_PHYSICS_CONFIG,
   DAMAGE_NUMBER_CONFIG,
+  MELEE_ATTACK_CONFIG,
   WALK_PHASE_CONFIG,
   advanceWalkPhase,
   calculateAimAngle,
   createArrow,
   createDamageNumber,
+  createInitialMeleeAttackState,
   detectArrowHit,
   detectArrowHitZone,
+  detectMeleeHits,
+  doHitboxesOverlap,
   getFigureHitboxes,
+  getMeleeHitbox,
   isPointInHitbox,
   mapClientPointToCanvas,
   stepArrows,
   stepDamageNumbers,
+  stepMeleeAttack,
+  tryStartMeleeAttack,
   type Arrow,
   type ArrowTarget,
   type FigureHitboxes,
@@ -238,5 +245,34 @@ describe("combat-simulation", () => {
 
     const expired = stepDamageNumbers(moved, crit.lifetimeSec);
     expect(expired).toEqual([]);
+  });
+
+  test("alternates twin-blade melee stabs, respects cooldown, and detects overlapping targets", () => {
+    const idle = createInitialMeleeAttackState();
+    const firstStab = tryStartMeleeAttack(idle);
+    expect(firstStab.isActive).toBe(true);
+    expect(firstStab.bladeSide).toBe("back");
+
+    // Ignored while active
+    expect(tryStartMeleeAttack(firstStab)).toEqual(firstStab);
+
+    const finishedFirst = stepMeleeAttack(
+      firstStab,
+      MELEE_ATTACK_CONFIG.durationSec,
+    );
+    expect(finishedFirst.isActive).toBe(false);
+    expect(finishedFirst.cooldownRemainingSec).toBeGreaterThan(0);
+
+    const cooledDown = stepMeleeAttack(
+      finishedFirst,
+      MELEE_ATTACK_CONFIG.cooldownSec,
+    );
+    const secondStab = tryStartMeleeAttack(cooledDown);
+    expect(secondStab.isActive).toBe(true);
+    expect(secondStab.bladeSide).toBe("front");
+
+    const stabBox = getMeleeHitbox(80, 100, 112, 160);
+    expect(doHitboxesOverlap(stabBox, SAMPLE_HITBOXES.body)).toBe(true);
+    expect(detectMeleeHits(stabBox, [SAMPLE_TARGET])).toEqual(["orc-1"]);
   });
 });

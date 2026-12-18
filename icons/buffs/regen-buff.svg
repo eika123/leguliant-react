@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <!-- Radiant Emerald-Gold Medallion Badge -->
+  <circle cx="32" cy="32" r="28" fill="#1e293b" stroke="#334155" stroke-width="2" />
+  <circle cx="32" cy="32" r="24" fill="#143326" stroke="#facc15" stroke-width="2.5" />
+  <circle cx="32" cy="32" r="20" fill="none" stroke="#4ade80" stroke-width="1.4" opacity="0.7" />
+
+  <!-- Rising Renewal Aura Sparkles -->
+  <circle cx="17" cy="24" r="2" fill="#86efac" opacity="0.9" />
+  <circle cx="48" cy="22" r="1.8" fill="#fde047" opacity="0.9" />
+  <circle cx="19" cy="40" r="1.5" fill="#fde047" opacity="0.8" />
+  <circle cx="46" cy="38" r="2" fill="#86efac" opacity="0.9" />
+
+  <!-- Heart Emblem -->
+  <path
+    d="M32 47 C32 47 16 37 16 26.5 C16 21.3 20.2 17.5 24.8 17.5 C28.1 17.5 30.8 19.3 32 22 C33.2 19.3 35.9 17.5 39.2 17.5 C43.8 17.5 48 21.3 48 26.5 C48 37 32 47 32 47 Z"
+    fill="#16a34a"
+    stroke="#052e16"
+    stroke-width="2.2"
+    stroke-linejoin="round"
+  />
+
+  <!-- Soft Heart Highlight -->
+  <path
+    d="M21 24.5 C21 22.3 22.8 20.8 24.8 20.8"
+    fill="none"
+    stroke="#bbf7d0"
+    stroke-width="2.2"
+    stroke-linecap="round"
+    opacity="0.9"
+  />
+
+  <!-- Double Renewal Plus / Sprout Accent -->
+  <path
+    d="M29.8 26.5 Q29.8 25 31.3 25 H32.7 Q34.2 25 34.2 26.5 V29.2 H36.9 Q38.4 29.2 38.4 30.7 V32.1 Q38.4 33.6 36.9 33.6 H34.2 V36.3 Q34.2 37.8 32.7 37.8 H31.3 Q29.8 37.8 29.8 36.3 V33.6 H27.1 Q25.6 33.6 25.6 32.1 V30.7 Q25.6 29.2 27.1 29.2 H29.8 Z"
+    fill="#fef08a"
+    stroke="#052e16"
+    stroke-width="1"
+    stroke-linejoin="round"
+  />
+</svg>

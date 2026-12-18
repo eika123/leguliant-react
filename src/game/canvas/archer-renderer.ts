@@ -119,6 +119,27 @@ const ELVEN_BOW_STYLE = {
   nockRadiusPx: 1.8,
 } as const;
 
+const ELVEN_BLADE_STYLE = {
+  bladeLengthPx: 38,
+  bladeWidthPx: 5.5,
+  bladeFillColor: "#e2e8f0",
+  bladeEdgeColor: "#f8fafc",
+  bladeOutlineColor: "#334155",
+  bladeOutlineWidthPx: 1.2,
+  hiltLengthPx: 11,
+  hiltFillColor: "#4a2e1b",
+  hiltStrokeColor: "#23140b",
+  guardColor: "#d97706",
+  guardRadiusPx: 3.2,
+  stabMaxLungePx: 32,
+  stabSlashStreakColor: "rgba(224, 242, 254, 0.85)",
+  stabSlashStreakLengthPx: 26,
+  stabSlashStreakWidthPx: 2.8,
+  offHandAngleRad: -0.75,
+  offHandOffsetX: 12,
+  offHandOffsetY: 10,
+} as const;
+
 export interface ArcherRigConfig extends SoldierRigConfig {
   frontArmLength: number;
   maxPullback: number;
@@ -348,6 +369,12 @@ export function computeBowDrawGeometry(
   };
 }
 
+export interface MeleeRenderPose {
+  isActive: boolean;
+  progress: number;
+  bladeSide: "front" | "back";
+}
+
 export interface RenderArcherParams {
   ctx: CanvasRenderingContext2D;
   bodyImg: HTMLImageElement;
@@ -363,6 +390,8 @@ export interface RenderArcherParams {
   isCharging: boolean;
   walkPhase?: number;
   moveDir?: number;
+  meleePose?: MeleeRenderPose;
+  deathProgress?: number;
   rig?: ArcherRigConfig;
   bow?: BowConfig;
   arrow?: ArrowSpriteConfig;
@@ -810,6 +839,178 @@ export function drawQuiver(
   ctx.restore();
 }
 
+function drawElvenBlade(
+  ctx: CanvasRenderingContext2D,
+  hand: Point,
+  angleRad: number,
+  showSlashStreak = false,
+): void {
+  ctx.save();
+  ctx.translate(hand.x, hand.y);
+  ctx.rotate(angleRad);
+
+  // Dark leather-wrapped elven hilt
+  ctx.fillStyle = ELVEN_BLADE_STYLE.hiltFillColor;
+  ctx.strokeStyle = ELVEN_BLADE_STYLE.hiltStrokeColor;
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.roundRect(
+    -ELVEN_BLADE_STYLE.hiltLengthPx,
+    -2.2,
+    ELVEN_BLADE_STYLE.hiltLengthPx,
+    4.4,
+    1.8,
+  );
+  ctx.fill();
+  ctx.stroke();
+
+  // Slightly curved silver elven white knife blade
+  const len = ELVEN_BLADE_STYLE.bladeLengthPx;
+  const halfW = ELVEN_BLADE_STYLE.bladeWidthPx / 2;
+  ctx.fillStyle = ELVEN_BLADE_STYLE.bladeFillColor;
+  ctx.strokeStyle = ELVEN_BLADE_STYLE.bladeOutlineColor;
+  ctx.lineWidth = ELVEN_BLADE_STYLE.bladeOutlineWidthPx;
+  ctx.lineJoin = "round";
+  ctx.beginPath();
+  ctx.moveTo(0, -halfW);
+  ctx.quadraticCurveTo(len * 0.55, -halfW * 1.15, len, -0.5);
+  ctx.quadraticCurveTo(len * 0.65, halfW * 1.35, 0, halfW);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Bright blade highlight along the cutting edge
+  ctx.strokeStyle = ELVEN_BLADE_STYLE.bladeEdgeColor;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(3, halfW * 0.45);
+  ctx.quadraticCurveTo(len * 0.6, halfW * 0.7, len - 3, -0.2);
+  ctx.stroke();
+
+  // Gold cross-guard / collar
+  ctx.fillStyle = ELVEN_BLADE_STYLE.guardColor;
+  ctx.beginPath();
+  ctx.roundRect(-1.5, -ELVEN_BLADE_STYLE.guardRadiusPx, 3, ELVEN_BLADE_STYLE.guardRadiusPx * 2, 1.2);
+  ctx.fill();
+
+  if (showSlashStreak) {
+    ctx.strokeStyle = ELVEN_BLADE_STYLE.stabSlashStreakColor;
+    ctx.lineWidth = ELVEN_BLADE_STYLE.stabSlashStreakWidthPx;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(len - 4, 0);
+    ctx.lineTo(len + ELVEN_BLADE_STYLE.stabSlashStreakLengthPx, 0);
+    ctx.stroke();
+  }
+
+  ctx.restore();
+}
+
+function drawMeleeArm(
+  ctx: CanvasRenderingContext2D,
+  shoulder: Point,
+  hand: Point,
+  side: "front" | "back",
+  bladeAngleRad: number,
+  showSlashStreak: boolean,
+): void {
+  const isFront = side === "front";
+  const style = isFront ? FRONT_ARM_STYLE : BACK_ARM_STYLE;
+  const upperLen = isFront ? FRONT_UPPER_ARM_LEN : BACK_UPPER_ARM_LEN;
+  const forearmLen = isFront ? FRONT_FOREARM_LEN : BACK_FOREARM_LEN;
+  const { knee: elbow, ankle: wrist } = solveTwoBoneIK(
+    shoulder,
+    hand,
+    upperLen,
+    forearmLen,
+    1,
+  );
+  const armAngleRad = Math.atan2(elbow.y - shoulder.y, elbow.x - shoulder.x);
+
+  drawTaperedLimb(
+    ctx,
+    shoulder,
+    elbow,
+    style.upperStartWidth,
+    style.upperEndWidth,
+    style.upperFillColor,
+    style.sleeveOutlineColor,
+  );
+  drawShoulderCap(
+    ctx,
+    shoulder,
+    armAngleRad * style.shoulderCapTiltRatio,
+    side,
+    style.shoulderCapFillColor,
+    style.shoulderCapStrokeColor,
+  );
+  drawTaperedLimb(
+    ctx,
+    elbow,
+    wrist,
+    style.forearmStartWidth,
+    style.forearmEndWidth,
+    style.forearmFillColor,
+    style.sleeveOutlineColor,
+  );
+  drawBracer(
+    ctx,
+    elbow,
+    wrist,
+    style.forearmStartWidth,
+    style.forearmEndWidth,
+    style.bracerFillColor,
+    style.bracerStrokeColor,
+  );
+  drawElvenBlade(ctx, wrist, bladeAngleRad, showSlashStreak);
+  drawHand(ctx, wrist, style.handRadiusPx);
+}
+
+function drawMeleeBladeArms(
+  ctx: CanvasRenderingContext2D,
+  frontShoulder: Point,
+  backShoulder: Point,
+  meleePose: MeleeRenderPose,
+): void {
+  const thrust = Math.sin(Math.max(0, Math.min(1, meleePose.progress)) * Math.PI);
+  const isPeak = meleePose.progress >= 0.2 && meleePose.progress <= 0.7;
+
+  const frontIsStabbing = meleePose.bladeSide === "front";
+  const stabShoulder = frontIsStabbing ? frontShoulder : backShoulder;
+  const stabHand: Point = {
+    x: stabShoulder.x + 12 + thrust * ELVEN_BLADE_STYLE.stabMaxLungePx,
+    y: stabShoulder.y + 4 - thrust * 3,
+  };
+
+  const guardShoulder = frontIsStabbing ? backShoulder : frontShoulder;
+  const guardHand: Point = {
+    x: guardShoulder.x + ELVEN_BLADE_STYLE.offHandOffsetX,
+    y: guardShoulder.y + ELVEN_BLADE_STYLE.offHandOffsetY,
+  };
+
+  if (frontIsStabbing) {
+    drawMeleeArm(ctx, frontShoulder, stabHand, "front", -0.05, isPeak);
+    drawMeleeArm(
+      ctx,
+      backShoulder,
+      guardHand,
+      "back",
+      ELVEN_BLADE_STYLE.offHandAngleRad,
+      false,
+    );
+  } else {
+    drawMeleeArm(
+      ctx,
+      frontShoulder,
+      guardHand,
+      "front",
+      ELVEN_BLADE_STYLE.offHandAngleRad,
+      false,
+    );
+    drawMeleeArm(ctx, backShoulder, stabHand, "back", 0.04, isPeak);
+  }
+}
+
 /**
  * Renders an archer soldier with animated legs, drawing/aiming arms,
  * a tilting/bending bow, a flexing bowstring, and a nocked arrow.
@@ -829,6 +1030,8 @@ export function renderArcher({
   isCharging,
   walkPhase = 0,
   moveDir = 0,
+  meleePose,
+  deathProgress = 0,
   rig = ELF_ARCHER_RIG,
   bow = RECURVE_LONGBOW_CONFIG,
   arrow = STANDARD_ARROW_CONFIG,
@@ -839,13 +1042,23 @@ export function renderArcher({
   const isFacingLeft = moveDir < 0 && !isCharging;
   const isBackpedaling = moveDir < 0 && isCharging;
 
-  const runBobY = isMoving ? samplePelvisBob(walkPhase) : 0;
-  const runLeanRad = isMoving ? RUN_FORWARD_LEAN_RAD : 0;
+  const isDead = deathProgress > 0;
+  const clampedDeath = Math.max(0, Math.min(1, deathProgress));
+  const easedDeathFall = 1 - (1 - clampedDeath) * (1 - clampedDeath);
+
+  const runBobY = !isDead && isMoving ? samplePelvisBob(walkPhase) : 0;
+  const runLeanRad = !isDead && isMoving ? RUN_FORWARD_LEAN_RAD : 0;
   const centerX = x + rig.width / 2;
   const centerY = y + rig.height / 2;
 
   ctx.save();
-  if (isMoving) {
+  if (isDead) {
+    const feetY = y + rig.groundOffsetY;
+    ctx.globalAlpha = 1 - easedDeathFall * 0.2;
+    ctx.translate(centerX, feetY - easedDeathFall * 10);
+    ctx.rotate(-easedDeathFall * (Math.PI / 2));
+    ctx.translate(-centerX, -feetY);
+  } else if (isMoving) {
     ctx.translate(centerX, centerY + runBobY);
     if (isFacingLeft) {
       ctx.scale(-1, 1);
@@ -921,26 +1134,30 @@ export function renderArcher({
       bodyScaleX,
     );
 
-  // Layer order: front arm (behind bow grip) → bow/string/arrow → back arm (hand over arrow tail)
-  drawFrontBowArm(ctx, frontShoulder, bowPivot, localAimAngleRad);
-  animateBowDraw(
-    ctx,
-    bow,
-    bowImg,
-    bowPivot,
-    arrow,
-    arrowImg,
-    localAimAngleRad,
-    nockLocalX,
-    drawPullback,
-  );
-  drawBackDrawArm(
-    ctx,
-    backShoulder,
-    nock,
-    localAimAngleRad,
-    drawPullback / rig.maxPullback,
-  );
+  if (meleePose?.isActive) {
+    drawMeleeBladeArms(ctx, frontShoulder, backShoulder, meleePose);
+  } else {
+    // Layer order: front arm (behind bow grip) → bow/string/arrow → back arm (hand over arrow tail)
+    drawFrontBowArm(ctx, frontShoulder, bowPivot, localAimAngleRad);
+    animateBowDraw(
+      ctx,
+      bow,
+      bowImg,
+      bowPivot,
+      arrow,
+      arrowImg,
+      localAimAngleRad,
+      nockLocalX,
+      drawPullback,
+    );
+    drawBackDrawArm(
+      ctx,
+      backShoulder,
+      nock,
+      localAimAngleRad,
+      drawPullback / rig.maxPullback,
+    );
+  }
   ctx.restore();
   ctx.restore();
 }

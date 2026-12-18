@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   BUFF_DEFINITIONS,
   applyBuff,
+  calculateRegenHeal,
   collectOverlappingBuffs,
   formatBuffRemainingTime,
   getEffectiveChargeDurationMs,
@@ -11,7 +12,7 @@ import {
 } from "./buffs";
 
 describe("buffs state logic", () => {
-  test("applies a new buff and refreshes duration when already active", () => {
+  test("applies timed buffs, refreshes duplicates, and ignores instant buffs in active list", () => {
     const first = applyBuff([], "speed");
     expect(first).toEqual([
       {
@@ -27,37 +28,58 @@ describe("buffs state logic", () => {
     const refreshed = applyBuff(partiallyExpired, "speed");
     expect(refreshed.length).toBe(1);
     expect(refreshed[0]!.remainingSec).toBe(BUFF_DEFINITIONS.speed.durationSec);
+
+    // Instant health pickup should not show up as an active buff
+    expect(applyBuff([], "health")).toEqual([]);
   });
 
-  test("collects ground buffs within pickup radius and leaves others untouched", () => {
+  test("collects ground buffs within pickup radius and separates instant heal from timed buffs", () => {
     const groundBuffs: GroundBuff[] = [
-      { id: "speed-1", type: "speed", x: 150 },
-      { id: "health-1", type: "health", x: 400 },
+      { id: "health-1", type: "health", x: 150 },
+      { id: "regen-1", type: "regen", x: 160 },
+      { id: "speed-1", type: "speed", x: 400 },
     ];
 
     const result = collectOverlappingBuffs(100, 112, groundBuffs, []);
-    expect(result.collectedTypes).toEqual(["speed"]);
-    expect(result.remainingGroundBuffs).toEqual([groundBuffs[1]!]);
-    expect(result.activeBuffs.map((buff) => buff.type)).toEqual(["speed"]);
+    expect(result.collectedTypes).toEqual(["health", "regen"]);
+    expect(result.instantHealAmount).toBe(
+      BUFF_DEFINITIONS.health.instantHealAmount ?? 0,
+    );
+    expect(result.remainingGroundBuffs).toEqual([groundBuffs[2]!]);
+    expect(result.activeBuffs.map((buff) => buff.type)).toEqual(["regen"]);
   });
 
   test("decrements active buffs and drops expired ones", () => {
     const active: ActiveBuff[] = [
       { type: "speed", remainingSec: 0.5, durationSec: 10 },
-      { type: "health", remainingSec: 5, durationSec: 12 },
+      { type: "regen", remainingSec: 5, durationSec: 10 },
     ];
 
     const stepped = stepActiveBuffs(active, 1);
     expect(stepped).toEqual([
-      { type: "health", remainingSec: 4, durationSec: 12 },
+      { type: "regen", remainingSec: 4, durationSec: 10 },
     ]);
+  });
+
+  test("calculates heal-over-time proportional to remaining duration", () => {
+    const regen: ActiveBuff[] = [
+      { type: "regen", remainingSec: 0.5, durationSec: 10 },
+    ];
+    expect(calculateRegenHeal(regen, 0.25)).toBeCloseTo(
+      (BUFF_DEFINITIONS.regen.healPerSec ?? 0) * 0.25,
+      5,
+    );
+    expect(calculateRegenHeal(regen, 2)).toBeCloseTo(
+      (BUFF_DEFINITIONS.regen.healPerSec ?? 0) * 0.5,
+      5,
+    );
   });
 
   test("reduces charge duration when speed buff is active", () => {
     expect(getEffectiveChargeDurationMs(1200, [])).toBe(1200);
     expect(
       getEffectiveChargeDurationMs(1200, [
-        { type: "health", remainingSec: 5, durationSec: 12 },
+        { type: "regen", remainingSec: 5, durationSec: 10 },
       ]),
     ).toBe(1200);
     expect(
