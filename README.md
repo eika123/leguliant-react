@@ -1,4 +1,4 @@
-# leguliant
+# Leguliant
 
 ## Running with Docker (recommended)
 
