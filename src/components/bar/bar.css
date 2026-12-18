@@ -1,0 +1,39 @@
+.bar {
+  display: inline-block;
+  border-radius: 1em;
+  background-color: var(--bar-track, #ddd);
+  background-repeat: no-repeat;
+  box-shadow: 4px -40px 60px 5px rgb(26, 117, 206) inset;
+  transition: background-size var(--bar-transition, 0ms) ease-out;
+}
+
+.bar-horizontal {
+  width: var(--bar-length, 30em);
+  height: var(--bar-thickness, 2em);
+  background-image: linear-gradient(var(--bar-fill, #000) 0 0);
+  background-position: left;
+  background-size: clamp(0%, calc(var(--bar-ratio, 0) * 100%), 100%) 100%;
+}
+
+.bar-vertical {
+  width: var(--bar-thickness, 2em);
+  height: var(--bar-length, 30em);
+  background-image: linear-gradient(var(--bar-fill, #000) 0 0);
+  background-position: bottom;
+  background-size: 100% clamp(0%, calc(var(--bar-ratio, 0) * 100%), 100%);
+}
+
+.bar-sm {
+  --bar-length: 8em;
+  --bar-thickness: 0.75em;
+}
+
+.bar-md {
+  --bar-length: 16em;
+  --bar-thickness: 1.25em;
+}
+
+.bar-lg {
+  --bar-length: 30em;
+  --bar-thickness: 2em;
+}

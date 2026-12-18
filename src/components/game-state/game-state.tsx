@@ -1,7 +1,7 @@
 import "../../index.css";
 
 import { useKeyHold, usePowerCharge } from "./effects";
-import PowerBar from "../power-bar/power-bar";
+import Bar from "../bar/bar";
 import GameCanvas from "../game-canvas/game-canvas";
 
 interface GameStateProps {
@@ -16,7 +16,7 @@ function GameState({ width, height }: GameStateProps) {
   return (
     <>
       <div style={{ visibility: phase == "charging" ? "visible" : "hidden" }}>
-        <PowerBar power={power} orientation="vertical" />
+        <Bar value={power} orientation="vertical" />
       </div>
       <GameCanvas power={power} phase={phase} width={width} height={height} />
     </>
