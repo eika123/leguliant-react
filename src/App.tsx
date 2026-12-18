@@ -1,4 +1,3 @@
-import { APITester } from "./APITester";
 import "./index.css";
 
 import logo from "../icons/bun-tutorial/logo.svg";
@@ -106,7 +105,7 @@ export function App() {
         <div style={{ visibility: phase == "charging" ? "visible" : "hidden" }}>
           <PowerBar power={power} orientation="vertical" />
         </div>
-        <GameCanvas power={power} phase={phase} />
+        <GameCanvas power={power} phase={phase} width={1280} />
       </div>
     </div>
   );

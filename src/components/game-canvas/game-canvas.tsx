@@ -3,6 +3,14 @@ import archerSvg from "../../../icons/archer/elf-archer.svg";
 import recurveLongbowSvg from "../../../icons/archer/bows/recurve-longbow.svg";
 import arrowSvg from "../../../icons/archer/arrow.svg";
 import orcGruntSvg from "../../../icons/monsters/orcs/orc-grunt.svg";
+import {
+  ELF_ARCHER_RIG,
+  STANDARD_ARROW_CONFIG,
+  getArcherFrontShoulder,
+  getArrowSpawnPoint,
+  getBowPivot,
+  renderArcher,
+} from "./archer-renderer";
 import "./game-canvas.css";
 
 interface GameCanvasProps {
@@ -38,21 +46,8 @@ interface Arrow {
   hitZone: HitZone | null;
 }
 
-const ARCHER_W = 112;
-const ARCHER_H = 160;
-const FRONT_ARM_LENGTH = 23;
-const BOW_W = 32;
-const BOW_H = 120;
-const BOW_GRIP_X = 21.6;
-const BOW_GRIP_Y = 49.6;
-const BOW_STRING_X = 8 - BOW_GRIP_X;
-const BOW_STRING_TOP_Y = 4.8 - BOW_GRIP_Y;
-const BOW_STRING_BOTTOM_Y = 115.2 - BOW_GRIP_Y;
-const BOW_ARROW_TIP_OFFSET = 28;
 const ORC_W = 90;
 const ORC_H = 140;
-const ARROW_W = 48;
-const ARROW_H = 15;
 const GRAVITY = 520;
 const STUCK_LIFETIME = 2.5;
 
@@ -116,137 +111,6 @@ function getMousePos(
   };
 }
 
-function getBowPivot(
-  frontShoulderX: number,
-  frontShoulderY: number,
-  aimAngle: number,
-): { x: number; y: number } {
-  return {
-    x: frontShoulderX + Math.cos(aimAngle) * FRONT_ARM_LENGTH,
-    y: frontShoulderY + Math.sin(aimAngle) * FRONT_ARM_LENGTH,
-  };
-}
-
-interface RenderElfParams {
-  ctx: CanvasRenderingContext2D;
-  archerImg: HTMLImageElement;
-  bowImg: HTMLImageElement;
-  arrowImg: HTMLImageElement;
-  archerX: number;
-  archerY: number;
-  aimAngle: number;
-  power: number;
-  isCharging: boolean;
-}
-
-function renderElf({
-  ctx,
-  archerImg,
-  bowImg,
-  arrowImg,
-  archerX,
-  archerY,
-  aimAngle,
-  power,
-  isCharging,
-}: RenderElfParams) {
-  const drawPower = isCharging ? power : 0;
-  const drawPullback = drawPower * 14;
-
-  // 1. Elf body
-  if (archerImg.complete && archerImg.naturalWidth > 0) {
-    ctx.drawImage(archerImg, archerX, archerY, ARCHER_W, ARCHER_H);
-  }
-
-  // Shoulder anchors in canvas space (matching 140x200 elf-archer.svg)
-  const backShoulderX = archerX + ARCHER_W * (50 / 140);
-  const backShoulderY = archerY + ARCHER_H * (70 / 200);
-  const frontShoulderX = archerX + ARCHER_W * (66 / 140);
-  const frontShoulderY = archerY + ARCHER_H * (68 / 200);
-
-  // Mount the bow at the end of the front arm along aimAngle
-  const { x: bowPivotX, y: bowPivotY } = getBowPivot(
-    frontShoulderX,
-    frontShoulderY,
-    aimAngle,
-  );
-
-  // Nock point where the drawing hand meets the arrow tail
-  const nockLocalX = BOW_ARROW_TIP_OFFSET - ARROW_W + 6 - drawPullback;
-  const nockX = bowPivotX + Math.cos(aimAngle) * nockLocalX;
-  const nockY = bowPivotY + Math.sin(aimAngle) * nockLocalX;
-  const elbowX = (backShoulderX + nockX) / 2 - 8 - drawPower * 6;
-  const elbowY = (backShoulderY + nockY) / 2 + 8;
-
-  ctx.save();
-  ctx.strokeStyle = "#94a3b8";
-  ctx.lineWidth = 6;
-  ctx.lineCap = "round";
-  ctx.lineJoin = "round";
-
-  // 2. Back arm (drawing the bowstring)
-  ctx.beginPath();
-  ctx.moveTo(backShoulderX, backShoulderY);
-  ctx.lineTo(elbowX, elbowY);
-  ctx.lineTo(nockX, nockY);
-  ctx.stroke();
-
-  // 3. Front arm (holding the bow)
-  ctx.beginPath();
-  ctx.moveTo(frontShoulderX, frontShoulderY);
-  ctx.lineTo(bowPivotX, bowPivotY);
-  ctx.stroke();
-  ctx.restore();
-
-  // 4. Bow, animated bowstring, and nocked arrow rotated around the elf's front hand
-  const pullback = Math.max(0, BOW_STRING_X - nockLocalX);
-  const topLen = Math.abs(BOW_STRING_TOP_Y);
-  const bottomLen = Math.abs(BOW_STRING_BOTTOM_Y);
-
-  // Two right triangles formed by the fixed-length string and pullback: h = sqrt(L^2 - d^2)
-  const bentTopDist = Math.sqrt(
-    Math.max(0, topLen * topLen - pullback * pullback),
-  );
-  const bentBottomDist = Math.sqrt(
-    Math.max(0, bottomLen * bottomLen - pullback * pullback),
-  );
-  const bowScaleY = (bentTopDist + bentBottomDist) / (topLen + bottomLen);
-  const bowScaleX = 1 + (1 - bowScaleY) * 3.5;
-
-  const bentStringX = BOW_STRING_X * bowScaleX;
-  const bentTopY = BOW_STRING_TOP_Y * bowScaleY;
-  const bentBottomY = BOW_STRING_BOTTOM_Y * bowScaleY;
-
-  ctx.save();
-  ctx.translate(bowPivotX, bowPivotY);
-  ctx.rotate(aimAngle);
-  if (bowImg.complete && bowImg.naturalWidth > 0) {
-    ctx.save();
-    ctx.scale(bowScaleX, bowScaleY);
-    ctx.drawImage(bowImg, -BOW_GRIP_X, -BOW_GRIP_Y, BOW_W, BOW_H);
-    ctx.restore();
-  }
-  ctx.strokeStyle = "#e2e8f0";
-  ctx.lineWidth = 1.5;
-  ctx.lineCap = "round";
-  ctx.lineJoin = "round";
-  ctx.beginPath();
-  ctx.moveTo(bentStringX, bentTopY);
-  ctx.lineTo(Math.min(bentStringX, nockLocalX), 0);
-  ctx.lineTo(bentStringX, bentBottomY);
-  ctx.stroke();
-  if (arrowImg.complete && arrowImg.naturalWidth > 0) {
-    ctx.drawImage(
-      arrowImg,
-      BOW_ARROW_TIP_OFFSET - ARROW_W - drawPullback,
-      -ARROW_H / 2,
-      ARROW_W,
-      ARROW_H,
-    );
-  }
-  ctx.restore();
-}
-
 export function GameCanvas({
   power,
   phase,
@@ -265,9 +129,8 @@ export function GameCanvas({
 
   const groundY = height - 64;
   const archerX = 24;
-  const archerY = groundY - ARCHER_H + 10;
-  const frontShoulderX = archerX + ARCHER_W * (66 / 140);
-  const frontShoulderY = archerY + ARCHER_H * (68 / 200);
+  const archerY = groundY - ELF_ARCHER_RIG.height + 10;
+  const frontShoulder = getArcherFrontShoulder(archerX, archerY);
 
   if (phase === "charging") {
     chargePowerRef.current = power;
@@ -275,13 +138,11 @@ export function GameCanvas({
     const clampedPower = Math.max(0.05, Math.min(1, chargePowerRef.current));
     const speed = 500 + clampedPower * 1640;
     const angle = launchAngle.current;
-    const bowPivot = getBowPivot(frontShoulderX, frontShoulderY, angle);
-    const spawnX = bowPivot.x + Math.cos(angle) * BOW_ARROW_TIP_OFFSET;
-    const spawnY = bowPivot.y + Math.sin(angle) * BOW_ARROW_TIP_OFFSET;
+    const spawn = getArrowSpawnPoint(archerX, archerY, angle);
 
     arrowsRef.current.push({
-      x: spawnX,
-      y: spawnY,
+      x: spawn.x,
+      y: spawn.y,
       vx: Math.cos(angle) * speed,
       vy: Math.sin(angle) * speed,
       angle,
@@ -323,8 +184,8 @@ export function GameCanvas({
 
     const onMouseMove = (e: MouseEvent) => {
       mousePos = getMousePos(canvas, e, width, height);
-      const dx = Math.max(0, mousePos.x - frontShoulderX);
-      const dy = mousePos.y - frontShoulderY;
+      const dx = Math.max(0, mousePos.x - frontShoulder.x);
+      const dy = mousePos.y - frontShoulder.y;
       launchAngle.current = Math.atan2(dy, dx);
     };
 
@@ -344,13 +205,13 @@ export function GameCanvas({
       ctx.fillRect(0, groundY, width, height - groundY);
 
       // Archer, animated arms, bow, and nocked arrow
-      renderElf({
+      renderArcher({
         ctx,
-        archerImg,
+        bodyImg: archerImg,
         bowImg,
         arrowImg,
-        archerX,
-        archerY,
+        x: archerX,
+        y: archerY,
         aimAngle: launchAngle.current,
         power: latestRef.current.power,
         isCharging: latestRef.current.phase === "charging",
@@ -385,11 +246,7 @@ export function GameCanvas({
       }
 
       // Aim line from the bow along launchAngle
-      const aimOrigin = getBowPivot(
-        frontShoulderX,
-        frontShoulderY,
-        launchAngle.current,
-      );
+      const aimOrigin = getBowPivot(frontShoulder, launchAngle.current);
       ctx.save();
       ctx.strokeStyle = "rgba(226, 232, 240, 0.35)";
       ctx.lineWidth = 1.5;
@@ -434,7 +291,9 @@ export function GameCanvas({
           arrow.stuckTimer += dt;
         }
 
-        const offScreen = arrow.x > width + ARROW_W || arrow.x < -ARROW_W;
+        const offScreen =
+          arrow.x > width + STANDARD_ARROW_CONFIG.width ||
+          arrow.x < -STANDARD_ARROW_CONFIG.width;
         const expired = arrow.stuck && arrow.stuckTimer >= STUCK_LIFETIME;
         if (offScreen || expired) continue;
 
@@ -450,7 +309,13 @@ export function GameCanvas({
           }
           ctx.translate(arrow.x, arrow.y);
           ctx.rotate(arrow.angle);
-          ctx.drawImage(arrowImg, -ARROW_W, -ARROW_H / 2, ARROW_W, ARROW_H);
+          ctx.drawImage(
+            arrowImg,
+            -STANDARD_ARROW_CONFIG.width,
+            -STANDARD_ARROW_CONFIG.height / 2,
+            STANDARD_ARROW_CONFIG.width,
+            STANDARD_ARROW_CONFIG.height,
+          );
           ctx.restore();
         }
       }
