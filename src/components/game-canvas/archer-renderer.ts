@@ -1,7 +1,11 @@
+import { samplePelvisBob } from "./run-cycle";
 import {
   ELF_SOLDIER_RIG,
   drawSoldierBody,
+  drawSoldierCloak,
+  drawSoldierHair,
   drawSoldierLegs,
+  drawSoldierQuiver,
   type Point,
   type SoldierRigConfig,
 } from "./soldier-renderer";
@@ -95,6 +99,9 @@ export function getArrowSpawnPoint(
 export interface RenderArcherParams {
   ctx: CanvasRenderingContext2D;
   bodyImg: HTMLImageElement;
+  cloakImg?: HTMLImageElement;
+  hairImg?: HTMLImageElement;
+  quiverImg?: HTMLImageElement;
   bowImg: HTMLImageElement;
   arrowImg: HTMLImageElement;
   x: number;
@@ -225,6 +232,9 @@ export function animateBowDraw(
 export function renderArcher({
   ctx,
   bodyImg,
+  cloakImg,
+  hairImg,
+  quiverImg,
   bowImg,
   arrowImg,
   x,
@@ -242,8 +252,9 @@ export function renderArcher({
   const drawPullback = drawPower * rig.maxPullback;
   const isMoving = moveDir !== 0;
   const facingLeft = moveDir < 0 && !isCharging;
+  const backpedaling = moveDir < 0 && isCharging;
 
-  const runBobY = isMoving ? -Math.abs(Math.cos(walkPhase)) * 3.5 : 0;
+  const runBobY = isMoving ? samplePelvisBob(walkPhase) : 0;
   const runLean = isMoving ? 0.08 : 0;
   const centerX = x + rig.width / 2;
   const centerY = y + rig.height / 2;
@@ -259,8 +270,32 @@ export function renderArcher({
   }
 
   const bodyScaleX = isMoving ? 0.64 : 1;
+  if (cloakImg) {
+    drawSoldierCloak(
+      ctx,
+      cloakImg,
+      x,
+      y,
+      rig,
+      walkPhase,
+      isMoving,
+      backpedaling,
+      bodyScaleX,
+    );
+  }
+  // When standing, keep the quiver mostly tucked under the flowing hair
+  if (quiverImg && !isMoving) {
+    drawSoldierQuiver(ctx, quiverImg, x, y, rig, false);
+  }
+  if (hairImg) {
+    drawSoldierHair(ctx, hairImg, x, y, rig, walkPhase, isMoving, backpedaling);
+  }
   drawSoldierBody(ctx, bodyImg, x, y, rig, bodyScaleX);
-  drawSoldierLegs(ctx, x, y, rig, isMoving ? walkPhase : 0);
+  // When running, bring the quiver out flush against the narrowed back clamping the upper cloak
+  if (quiverImg && isMoving) {
+    drawSoldierQuiver(ctx, quiverImg, x, y, rig, true);
+  }
+  drawSoldierLegs(ctx, x, y, rig, walkPhase, isMoving, runBobY);
 
   const effectiveAimAngle = facingLeft ? -0.12 : aimAngle;
   const { nockLocalX, bowPivot } = drawArcherBowArms(

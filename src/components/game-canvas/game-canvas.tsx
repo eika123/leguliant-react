@@ -6,6 +6,9 @@ import {
   type RefObject,
 } from "react";
 import archerSvg from "../../../icons/archer/elf-archer.svg";
+import elfCloakSvg from "../../../icons/archer/elf-cloak.svg";
+import elfHairSvg from "../../../icons/archer/elf-hair.svg";
+import elfQuiverSvg from "../../../icons/archer/elf-quiver.svg";
 import recurveLongbowSvg from "../../../icons/archer/bows/recurve-longbow.svg";
 import arrowSvg from "../../../icons/archer/arrow.svg";
 import orcGruntSvg from "../../../icons/monsters/orcs/orc-grunt.svg";
@@ -17,6 +20,7 @@ import {
   getBowPivot,
   renderArcher,
 } from "./archer-renderer";
+import { STRIDE_LENGTH_PX } from "./run-cycle";
 import "./game-canvas.css";
 import { useKeyHold } from "../game-state/effects";
 
@@ -232,6 +236,9 @@ export function GameCanvas({
 
   const spritesRef = useRef<{
     archer: HTMLImageElement;
+    cloak: HTMLImageElement;
+    hair: HTMLImageElement;
+    quiver: HTMLImageElement;
     bow: HTMLImageElement;
     arrow: HTMLImageElement;
     orcGrunt: HTMLImageElement;
@@ -240,6 +247,9 @@ export function GameCanvas({
   useEffect(() => {
     spritesRef.current = {
       archer: loadImage(archerSvg),
+      cloak: loadImage(elfCloakSvg),
+      hair: loadImage(elfHairSvg),
+      quiver: loadImage(elfQuiverSvg),
       bow: loadImage(recurveLongbowSvg),
       arrow: loadImage(arrowSvg),
       orcGrunt: loadImage(orcGruntSvg),
@@ -258,6 +268,7 @@ export function GameCanvas({
 
     let animationFrameId = 0;
     let lastTime = performance.now();
+    let prevArcherX = latestRef.current.archerX;
     let walkPhase = 0;
 
     const render = (now: number) => {
@@ -275,8 +286,14 @@ export function GameCanvas({
       // Archer, animated arms, bow, and nocked arrow
       const { archerX: currentArcherX, moveDir: currentMoveDir } =
         latestRef.current;
+      const movedX = Math.abs(currentArcherX - prevArcherX);
+      prevArcherX = currentArcherX;
+
       if (currentMoveDir !== 0) {
-        walkPhase += dt * 14;
+        // Lock stride phase to ground distance moved (fallback to steady cadence at edges)
+        const phaseDelta =
+          movedX > 0.01 ? movedX / STRIDE_LENGTH_PX : dt * 2.3;
+        walkPhase = (walkPhase + phaseDelta) % 1;
       } else {
         walkPhase = 0;
       }
@@ -287,6 +304,9 @@ export function GameCanvas({
         renderArcher({
           ctx,
           bodyImg: sprites.archer,
+          cloakImg: sprites.cloak,
+          hairImg: sprites.hair,
+          quiverImg: sprites.quiver,
           bowImg: sprites.bow,
           arrowImg: sprites.arrow,
           x: currentArcherX,
@@ -412,7 +432,7 @@ export function GameCanvas({
 
     animationFrameId = requestAnimationFrame(render);
     return () => cancelAnimationFrame(animationFrameId);
-  }, [width, height, archerX]);
+  }, [width, height]);
 
   return (
     <canvas ref={canvasRef} className="game-canvas" style={{ width, height }} />

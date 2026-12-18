@@ -1,7 +1,6 @@
-export interface Point {
-  x: number;
-  y: number;
-}
+import { computeRunLegPose, type Point } from "./run-cycle";
+
+export type { Point };
 
 export interface LegConfig {
   hipRatio: Point;
@@ -20,10 +19,20 @@ export interface SoldierRigConfig {
   height: number;
   backShoulderRatio: Point;
   frontShoulderRatio: Point;
+  cloakAnchorRatio: Point;
+  hairAnchorRatio: Point;
   armColor: string;
   armWidth: number;
   backLeg: LegConfig;
   frontLeg: LegConfig;
+  /** Converged hip center used during side-profile running */
+  runHipRatio: Point;
+  runThighLength: number;
+  runShinLength: number;
+  /** Ground line offset from top of sprite (groundY - y) */
+  groundOffsetY: number;
+  /** Distance from ground line up to ankle joint */
+  ankleHeightAboveGround: number;
 }
 
 export const ELF_SOLDIER_RIG: SoldierRigConfig = {
@@ -31,6 +40,8 @@ export const ELF_SOLDIER_RIG: SoldierRigConfig = {
   height: 160,
   backShoulderRatio: { x: 50 / 140, y: 70 / 200 },
   frontShoulderRatio: { x: 66 / 140, y: 68 / 200 },
+  cloakAnchorRatio: { x: 52 / 140, y: 58 / 200 },
+  hairAnchorRatio: { x: 44 / 140, y: 34 / 200 },
   armColor: "#94a3b8",
   armWidth: 6,
   backLeg: {
@@ -55,75 +66,364 @@ export const ELF_SOLDIER_RIG: SoldierRigConfig = {
     bootHeight: 9.5,
     bootOffsetX: -3,
   },
+  runHipRatio: { x: 58 / 140, y: 120 / 200 },
+  runThighLength: 26,
+  runShinLength: 24,
+  groundOffsetY: 150,
+  ankleHeightAboveGround: 7.5,
 };
 
-function drawLeg(
+function drawLimbSegment(
   ctx: CanvasRenderingContext2D,
-  hipX: number,
-  hipY: number,
-  leg: LegConfig,
-  strideAngle: number,
-): void {
-  const angle = leg.restAngle + strideAngle;
-  const ankleX = hipX - Math.sin(angle) * leg.length;
-  const ankleY = hipY + Math.cos(angle) * leg.length;
-
+  x: number,
+  y: number,
+  angle: number,
+  length: number,
+  width: number,
+  fillColor: string,
+  strokeColor: string,
+): Point {
   ctx.save();
-  ctx.translate(hipX, hipY);
+  ctx.translate(x, y);
   ctx.rotate(angle);
-  ctx.fillStyle = leg.legColor;
-  ctx.strokeStyle = "#1e293b";
+  ctx.fillStyle = fillColor;
+  ctx.strokeStyle = strokeColor;
   ctx.lineWidth = 1.6;
   ctx.beginPath();
-  ctx.roundRect(-leg.width / 2, 0, leg.width, leg.length, 3);
+  ctx.roundRect(-width / 2, 0, width, length, 3);
   ctx.fill();
   ctx.stroke();
   ctx.restore();
 
+  return {
+    x: x - Math.sin(angle) * length,
+    y: y + Math.cos(angle) * length,
+  };
+}
+
+function drawBoot(
+  ctx: CanvasRenderingContext2D,
+  ankle: Point,
+  bootAngle: number,
+  leg: LegConfig,
+): void {
   ctx.save();
+  ctx.translate(ankle.x, ankle.y);
+  if (bootAngle !== 0) {
+    ctx.rotate(bootAngle);
+  }
   ctx.fillStyle = leg.bootColor;
   ctx.strokeStyle = "#1e150e";
   ctx.lineWidth = 1.6;
   ctx.beginPath();
-  ctx.roundRect(
-    ankleX + leg.bootOffsetX,
-    ankleY - 2,
-    leg.bootWidth,
-    leg.bootHeight,
-    3,
-  );
+  ctx.roundRect(leg.bootOffsetX, -2, leg.bootWidth, leg.bootHeight, 3);
   ctx.fill();
   ctx.stroke();
   ctx.restore();
 }
 
+function drawStandingLeg(
+  ctx: CanvasRenderingContext2D,
+  hipX: number,
+  hipY: number,
+  leg: LegConfig,
+): void {
+  const thighLen = leg.length * 0.56;
+  const shinLen = leg.length * 0.44;
+
+  const knee = drawLimbSegment(
+    ctx,
+    hipX,
+    hipY,
+    leg.restAngle,
+    thighLen,
+    leg.width,
+    leg.legColor,
+    "#1e293b",
+  );
+  const ankle = drawLimbSegment(
+    ctx,
+    knee.x,
+    knee.y,
+    leg.restAngle,
+    shinLen,
+    leg.width * 0.9,
+    leg.legColor,
+    "#1e293b",
+  );
+  drawBoot(ctx, ankle, 0, leg);
+}
+
+function drawRunningLeg(
+  ctx: CanvasRenderingContext2D,
+  hip: Point,
+  groundAnkleY: number,
+  rig: SoldierRigConfig,
+  leg: LegConfig,
+  phase: number,
+): void {
+  const pose = computeRunLegPose(
+    hip,
+    groundAnkleY,
+    rig.runThighLength,
+    rig.runShinLength,
+    phase,
+  );
+
+  drawLimbSegment(
+    ctx,
+    hip.x,
+    hip.y,
+    pose.thighAngle,
+    rig.runThighLength,
+    leg.width,
+    leg.legColor,
+    "#1e293b",
+  );
+  drawLimbSegment(
+    ctx,
+    pose.knee.x,
+    pose.knee.y,
+    pose.shinAngle,
+    rig.runShinLength,
+    leg.width * 0.88,
+    leg.legColor,
+    "#1e293b",
+  );
+  drawBoot(ctx, pose.ankle, pose.bootAngle, leg);
+}
+
 /**
- * Renders the soldier's legs and boots. Pass `walkPhase` (in radians) to
- * animate a walking stride, or omit / pass `0` for the standing stance.
+ * Renders the soldier's legs and boots.
+ * - When `isRunning` is false: preserves the standing sideways stance.
+ * - When `isRunning` is true: uses 2-bone IK from a converged profile hip,
+ *   drawing the darker far leg behind the lighter near leg so one crosses in front of the other.
  */
 export function drawSoldierLegs(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
   rig: SoldierRigConfig,
-  walkPhase = 0,
+  runPhase = 0,
+  isRunning = false,
+  pelvisBobY = 0,
 ): void {
-  const stride = walkPhase === 0 ? 0 : Math.sin(walkPhase) * 0.55;
+  if (!isRunning) {
+    drawStandingLeg(
+      ctx,
+      x + rig.width * rig.backLeg.hipRatio.x,
+      y + rig.height * rig.backLeg.hipRatio.y,
+      rig.backLeg,
+    );
+    drawStandingLeg(
+      ctx,
+      x + rig.width * rig.frontLeg.hipRatio.x,
+      y + rig.height * rig.frontLeg.hipRatio.y,
+      rig.frontLeg,
+    );
+    return;
+  }
 
-  drawLeg(
+  const hipX = x + rig.width * rig.runHipRatio.x;
+  const hipY = y + rig.height * rig.runHipRatio.y;
+  // Compensate for pelvis bob applied to the parent transform so planted feet stay on groundY
+  const groundAnkleY =
+    y + rig.groundOffsetY - rig.ankleHeightAboveGround - pelvisBobY;
+
+  const farLegStyle: LegConfig = {
+    ...rig.frontLeg,
+    legColor: "#2f3b4c",
+    bootColor: "#2b1e15",
+    bootOffsetX: -3,
+  };
+  const nearLegStyle: LegConfig = {
+    ...rig.backLeg,
+    legColor: "#475569",
+    bootColor: "#3f2e21",
+    bootOffsetX: -3,
+  };
+
+  // Draw far leg first (behind), then near leg (in front) offset by half a cycle
+  drawRunningLeg(
     ctx,
-    x + rig.width * rig.backLeg.hipRatio.x,
-    y + rig.height * rig.backLeg.hipRatio.y,
-    rig.backLeg,
-    stride,
+    { x: hipX - 2, y: hipY },
+    groundAnkleY,
+    rig,
+    farLegStyle,
+    (runPhase + 0.5) % 1,
   );
-  drawLeg(
+  drawRunningLeg(
     ctx,
-    x + rig.width * rig.frontLeg.hipRatio.x,
-    y + rig.height * rig.frontLeg.hipRatio.y,
-    rig.frontLeg,
-    -stride,
+    { x: hipX + 1, y: hipY },
+    groundAnkleY,
+    rig,
+    nearLegStyle,
+    runPhase,
   );
+}
+
+/**
+ * Renders the soldier's cloak behind the body and legs.
+ * When running, the upper cloak stays clamped flush to the narrowed torso
+ * under the quiver while the lower cloak swings and flutters behind the runner.
+ */
+export function drawSoldierCloak(
+  ctx: CanvasRenderingContext2D,
+  cloakImg: HTMLImageElement,
+  x: number,
+  y: number,
+  rig: SoldierRigConfig,
+  runPhase = 0,
+  isRunning = false,
+  backpedaling = false,
+  torsoScaleX = 1,
+): void {
+  if (!cloakImg.complete || cloakImg.naturalWidth <= 0) return;
+
+  if (!isRunning) {
+    ctx.drawImage(cloakImg, x, y, rig.width, rig.height);
+    return;
+  }
+
+  const clampSplitRatio = 92 / 200;
+  const srcSplitY = cloakImg.naturalHeight * clampSplitRatio;
+  const destSplitY = rig.height * clampSplitRatio;
+  const centerX = x + rig.width / 2;
+
+  // 1. Upper cloak: narrowed with the torso so it stays flush under the quiver with no gap
+  ctx.save();
+  ctx.translate(centerX - rig.width * (2 / 140), y);
+  ctx.scale(torsoScaleX, 1);
+  ctx.drawImage(
+    cloakImg,
+    0,
+    0,
+    cloakImg.naturalWidth,
+    srcSplitY,
+    -rig.width / 2,
+    0,
+    rig.width,
+    destSplitY + 2,
+  );
+  ctx.restore();
+
+  // 2. Lower cloak: pivots below the quiver clamp and billows behind the runner
+  const clampX = x + rig.width * (48 / 140);
+  const clampY = y + destSplitY;
+  const flutter = Math.sin(runPhase * Math.PI * 4 - 0.5) * 0.09;
+  const baseSwing = backpedaling ? -0.14 : 0.36;
+  const flareScaleX = backpedaling ? 0.95 : 1.14;
+
+  ctx.save();
+  ctx.translate(clampX, clampY);
+  ctx.rotate(baseSwing + flutter);
+  ctx.scale(flareScaleX, 1);
+  ctx.drawImage(
+    cloakImg,
+    0,
+    srcSplitY - 3,
+    cloakImg.naturalWidth,
+    cloakImg.naturalHeight - srcSplitY + 3,
+    -rig.width * (48 / 140),
+    -3,
+    rig.width,
+    rig.height - destSplitY + 3,
+  );
+  ctx.restore();
+}
+
+/**
+ * Renders the soldier's long flowing hair anchored at the back of the head.
+ * When running, streams and flutters behind the head without being clipped at the neck.
+ */
+export function drawSoldierHair(
+  ctx: CanvasRenderingContext2D,
+  hairImg: HTMLImageElement,
+  x: number,
+  y: number,
+  rig: SoldierRigConfig,
+  runPhase = 0,
+  isRunning = false,
+  backpedaling = false,
+): void {
+  if (!hairImg.complete || hairImg.naturalWidth <= 0) return;
+
+  if (!isRunning) {
+    ctx.drawImage(hairImg, x, y, rig.width, rig.height);
+    return;
+  }
+
+  const anchorX = x + rig.width * rig.hairAnchorRatio.x;
+  const anchorY = y + rig.height * rig.hairAnchorRatio.y;
+  // Slightly phase-lagged behind the cloak flutter for organic secondary motion
+  const flutter = Math.sin(runPhase * Math.PI * 4 - 1.1) * 0.11;
+  const baseSwing = backpedaling ? -0.1 : 0.42;
+  const stretchX = backpedaling ? 0.96 : 1.1;
+
+  ctx.save();
+  ctx.translate(anchorX, anchorY);
+  ctx.rotate(baseSwing + flutter);
+  ctx.scale(stretchX, 1);
+  ctx.drawImage(
+    hairImg,
+    -rig.width * rig.hairAnchorRatio.x,
+    -rig.height * rig.hairAnchorRatio.y,
+    rig.width,
+    rig.height,
+  );
+  ctx.restore();
+}
+
+/**
+ * Renders the soldier's quiver on the back, clamping the upper cloak.
+ */
+export function drawSoldierQuiver(
+  ctx: CanvasRenderingContext2D,
+  quiverImg: HTMLImageElement,
+  x: number,
+  y: number,
+  rig: SoldierRigConfig,
+  isRunning = false,
+): void {
+  if (!quiverImg.complete || quiverImg.naturalWidth <= 0) return;
+
+  if (!isRunning) {
+    ctx.drawImage(quiverImg, x, y, rig.width, rig.height);
+    return;
+  }
+
+  // Leather shoulder strap visually pinning the upper cloak to the elf's back/shoulder
+  const strapStartX = x + rig.width * (47 / 140);
+  const strapStartY = y + rig.height * (78 / 200);
+  const strapEndX = x + rig.width * (65 / 140);
+  const strapEndY = y + rig.height * (62 / 200);
+  ctx.save();
+  ctx.lineCap = "round";
+  ctx.strokeStyle = "#23140b";
+  ctx.lineWidth = 4.2;
+  ctx.beginPath();
+  ctx.moveTo(strapStartX, strapStartY);
+  ctx.lineTo(strapEndX, strapEndY);
+  ctx.stroke();
+  ctx.strokeStyle = "#4a2e1b";
+  ctx.lineWidth = 2.4;
+  ctx.stroke();
+  ctx.restore();
+
+  // Shift flush onto the back edge of the narrowed torso & upper cloak without squashing
+  const anchorX = x + rig.width * (49 / 140);
+  const anchorY = y + rig.height * (78 / 200);
+  ctx.save();
+  ctx.translate(anchorX, anchorY);
+  ctx.rotate(0.16);
+  ctx.drawImage(
+    quiverImg,
+    -rig.width * (36 / 140),
+    -rig.height * (80 / 200),
+    rig.width,
+    rig.height,
+  );
+  ctx.restore();
 }
 
 /**
