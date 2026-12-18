@@ -1,16 +1,15 @@
-export interface Point {
-  x: number;
-  y: number;
-}
+import {
+  ELF_SOLDIER_RIG,
+  drawSoldierBody,
+  drawSoldierLegs,
+  type Point,
+  type SoldierRigConfig,
+} from "./soldier-renderer";
 
-export interface ArcherRigConfig {
-  width: number;
-  height: number;
-  backShoulderRatio: Point;
-  frontShoulderRatio: Point;
+export type { Point };
+
+export interface ArcherRigConfig extends SoldierRigConfig {
   frontArmLength: number;
-  armColor: string;
-  armWidth: number;
   maxPullback: number;
 }
 
@@ -33,13 +32,8 @@ export interface ArrowSpriteConfig {
 }
 
 export const ELF_ARCHER_RIG: ArcherRigConfig = {
-  width: 112,
-  height: 160,
-  backShoulderRatio: { x: 50 / 140, y: 70 / 200 },
-  frontShoulderRatio: { x: 66 / 140, y: 68 / 200 },
+  ...ELF_SOLDIER_RIG,
   frontArmLength: 23,
-  armColor: "#94a3b8",
-  armWidth: 6,
   maxPullback: 14,
 };
 
@@ -108,14 +102,14 @@ export interface RenderArcherParams {
   aimAngle: number;
   power: number;
   isCharging: boolean;
+  walkPhase?: number;
   rig?: ArcherRigConfig;
   bow?: BowConfig;
   arrow?: ArrowSpriteConfig;
 }
 
-export function drawArcherBody(
+export function drawArcherBowArms(
   ctx: CanvasRenderingContext2D,
-  bodyImg: HTMLImageElement,
   rig: ArcherRigConfig,
   bow: BowConfig,
   arrow: ArrowSpriteConfig,
@@ -124,16 +118,9 @@ export function drawArcherBody(
   x: number,
   y: number,
 ): {
-  drawPullback: number;
   nockLocalX: number;
   bowPivot: Point;
 } {
-  // 1. Archer body
-  if (bodyImg.complete && bodyImg.naturalWidth > 0) {
-    ctx.drawImage(bodyImg, x, y, rig.width, rig.height);
-  }
-
-  // Shoulder anchors in canvas space
   const backShoulderX = x + rig.width * rig.backShoulderRatio.x;
   const backShoulderY = y + rig.height * rig.backShoulderRatio.y;
   const frontShoulder = getArcherFrontShoulder(x, y, rig);
@@ -154,21 +141,21 @@ export function drawArcherBody(
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
 
-  // 2. Back arm (drawing the bowstring)
+  // Back arm (drawing the bowstring)
   ctx.beginPath();
   ctx.moveTo(backShoulderX, backShoulderY);
   ctx.lineTo(elbowX, elbowY);
   ctx.lineTo(nockX, nockY);
   ctx.stroke();
 
-  // 3. Front arm (holding the bow)
+  // Front arm (holding the bow)
   ctx.beginPath();
   ctx.moveTo(frontShoulder.x, frontShoulder.y);
   ctx.lineTo(bowPivot.x, bowPivot.y);
   ctx.stroke();
   ctx.restore();
 
-  return { drawPullback, nockLocalX, bowPivot };
+  return { nockLocalX, bowPivot };
 }
 
 export function animateBowDraw(
@@ -182,7 +169,6 @@ export function animateBowDraw(
   nockLocalX: number,
   drawPullback: number,
 ): void {
-  // 4. Bow, animated bowstring, and nocked arrow rotated around the front hand
   const pullback = Math.max(0, bow.stringX - nockLocalX);
   const topLen = Math.abs(bow.stringTopY);
   const bottomLen = Math.abs(bow.stringBottomY);
@@ -228,11 +214,12 @@ export function animateBowDraw(
       arrow.height,
     );
   }
+  ctx.restore();
 }
 
 /**
- * Renders an archer body with animated drawing/aiming arms, a tilting/bending
- * bow, a flexing bowstring, and a nocked arrow.
+ * Renders an archer soldier with animated legs, drawing/aiming arms,
+ * a tilting/bending bow, a flexing bowstring, and a nocked arrow.
  */
 export function renderArcher({
   ctx,
@@ -244,6 +231,7 @@ export function renderArcher({
   aimAngle,
   power,
   isCharging,
+  walkPhase = 0,
   rig = ELF_ARCHER_RIG,
   bow = RECURVE_LONGBOW_CONFIG,
   arrow = STANDARD_ARROW_CONFIG,
@@ -251,9 +239,11 @@ export function renderArcher({
   const drawPower = isCharging ? power : 0;
   const drawPullback = drawPower * rig.maxPullback;
 
-  const { nockLocalX, bowPivot } = drawArcherBody(
+  drawSoldierBody(ctx, bodyImg, x, y, rig);
+  drawSoldierLegs(ctx, x, y, rig, walkPhase);
+
+  const { nockLocalX, bowPivot } = drawArcherBowArms(
     ctx,
-    bodyImg,
     rig,
     bow,
     arrow,
@@ -274,5 +264,4 @@ export function renderArcher({
     nockLocalX,
     drawPullback,
   );
-  ctx.restore();
 }
