@@ -1,29 +1,76 @@
-# bun-react-template
+# leguliant
 
-To install dependencies:
+## Running with Docker (recommended)
+
+Start the development server using the provided script:
+
+```bash
+./run.sh
+```
+
+This runs `docker compose up` using [docker-compose.yml](./docker-compose.yml) and serves the app at `http://localhost:3000`.
+
+### Options
+
+Override the port:
+
+```bash
+PORT=8080 ./run.sh
+```
+
+Stop the server with `Ctrl+C`, or if running in the background (`./run.sh -d`):
+
+```bash
+./run.sh --down
+```
+
+## Develop
+
+Just open your vscode to run inside a devcontainer if you have
+docker or podman installed.
+
+### Inside the devcontainer or on your host
+
+To install dependencies
 
 ```bash
 bun install
 ```
 
-To start a development server:
+Start the development server:
 
 ```bash
 bun dev
 ```
 
-To run for production:
+Build for production:
+
+```bash
+bun build
+```
+
+Run in production mode:
 
 ```bash
 bun start
 ```
 
-To type check:
+## Verification & Formatting
+
+Run unit tests:
+
+```bash
+bun test
+```
+
+Type check:
 
 ```bash
 bun check
 ```
 
-Run `bun fmt` to format the code.
+Format code:
 
-This project was created using `bun init` in bun v1.4.5. [Bun](https://bun.com) is a fast all-in-one JavaScript runtime.
+```bash
+bun format
+```
