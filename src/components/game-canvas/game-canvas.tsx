@@ -1,4 +1,10 @@
-import { useEffect, useRef, type MouseEvent as ReactMouseEvent } from "react";
+import {
+  useState,
+  useEffect,
+  useRef,
+  type MouseEvent as ReactMouseEvent,
+  type RefObject,
+} from "react";
 import archerSvg from "../../../icons/archer/elf-archer.svg";
 import recurveLongbowSvg from "../../../icons/archer/bows/recurve-longbow.svg";
 import arrowSvg from "../../../icons/archer/arrow.svg";
@@ -12,14 +18,17 @@ import {
   renderArcher,
 } from "./archer-renderer";
 import "./game-canvas.css";
+import { useKeyHold } from "../game-state/effects";
 
 interface GameCanvasProps {
   power: number;
   phase: string;
+  archerX: number;
   width?: number;
   height?: number;
   showHitboxes?: boolean;
 }
+type MousePosition = { x: number; y: number } | null;
 
 type HitZone = "head" | "body";
 
@@ -50,6 +59,12 @@ const ORC_W = 90;
 const ORC_H = 140;
 const GRAVITY = 520;
 const STUCK_LIFETIME = 2.5;
+
+const loadImage = (src: string) => {
+  const img = new Image();
+  img.src = src;
+  return img;
+};
 
 function getFigureHitboxes(
   x: number,
@@ -111,48 +126,123 @@ function getMousePos(
   };
 }
 
+function createArrow(
+  archerX: number,
+  archerY: number,
+  angle: number,
+  chargePower: number,
+): Arrow {
+  const clampedPower = Math.max(0.05, Math.min(1, chargePower));
+  const speed = 500 + clampedPower * 1640;
+  const spawn = getArrowSpawnPoint(archerX, archerY, angle);
+
+  return {
+    x: spawn.x,
+    y: spawn.y,
+    vx: Math.cos(angle) * speed,
+    vy: Math.sin(angle) * speed,
+    angle,
+    stuck: false,
+    stuckTimer: 0,
+    hitZone: null,
+  };
+}
+
+function calculateAimAngle(
+  originX: number,
+  originY: number,
+  targetX: number,
+  targetY: number,
+): number {
+  const dx = Math.max(0, targetX - originX);
+  const dy = targetY - originY;
+  return Math.atan2(dy, dx);
+}
+
+function useCanvasMousePosition(
+  canvasRef: RefObject<HTMLCanvasElement | null>,
+  logicalWidth: number,
+  logicalHeight: number,
+): RefObject<MousePosition> {
+  const mousePosRef = useRef<MousePosition>(null);
+
+  useEffect(() => {
+    const onMouseMove = (e: MouseEvent) => {
+      const canvas = canvasRef.current;
+      if (!canvas) return;
+      mousePosRef.current = getMousePos(canvas, e, logicalWidth, logicalHeight);
+    };
+
+    window.addEventListener("mousemove", onMouseMove);
+    return () => window.removeEventListener("mousemove", onMouseMove);
+  }, [canvasRef, logicalWidth, logicalHeight]);
+
+  return mousePosRef;
+}
+
 export function GameCanvas({
   power,
   phase,
+  archerX,
   width = 640,
   height = 480,
   showHitboxes = false,
 }: GameCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const latestRef = useRef({ power, phase, showHitboxes });
-  latestRef.current = { power, phase, showHitboxes };
+  const latestRef = useRef({ power, phase, showHitboxes, archerX });
+
+  latestRef.current = { power, phase, showHitboxes, archerX };
 
   const arrowsRef = useRef<Arrow[]>([]);
   const prevPhaseRef = useRef(phase);
   const chargePowerRef = useRef(0);
-  const launchAngle = useRef(-0.12);
-
   const groundY = height - 64;
-  const archerX = 24;
+
   const archerY = groundY - ELF_ARCHER_RIG.height + 10;
-  const frontShoulder = getArcherFrontShoulder(archerX, archerY);
+
+  const mousePosRef = useCanvasMousePosition(canvasRef, width, height);
+
+  const getAimAngle = (currentArcherX: number) => {
+    if (!mousePosRef.current) return -0.12;
+    const frontShoulder = getArcherFrontShoulder(currentArcherX, archerY);
+    return calculateAimAngle(
+      frontShoulder.x,
+      frontShoulder.y,
+      mousePosRef.current.x,
+      mousePosRef.current.y,
+    );
+  };
 
   if (phase === "charging") {
     chargePowerRef.current = power;
   } else if (prevPhaseRef.current === "charging" && phase === "released") {
-    const clampedPower = Math.max(0.05, Math.min(1, chargePowerRef.current));
-    const speed = 500 + clampedPower * 1640;
-    const angle = launchAngle.current;
-    const spawn = getArrowSpawnPoint(archerX, archerY, angle);
-
-    arrowsRef.current.push({
-      x: spawn.x,
-      y: spawn.y,
-      vx: Math.cos(angle) * speed,
-      vy: Math.sin(angle) * speed,
-      angle,
-      stuck: false,
-      stuckTimer: 0,
-      hitZone: null,
-    });
+    arrowsRef.current.push(
+      createArrow(
+        archerX,
+        archerY,
+        getAimAngle(archerX),
+        chargePowerRef.current,
+      ),
+    );
     chargePowerRef.current = 0;
   }
   prevPhaseRef.current = phase;
+
+  const spritesRef = useRef<{
+    archer: HTMLImageElement;
+    bow: HTMLImageElement;
+    arrow: HTMLImageElement;
+    orcGrunt: HTMLImageElement;
+  } | null>(null);
+
+  useEffect(() => {
+    spritesRef.current = {
+      archer: loadImage(archerSvg),
+      bow: loadImage(recurveLongbowSvg),
+      arrow: loadImage(arrowSvg),
+      orcGrunt: loadImage(orcGruntSvg),
+    };
+  }, []);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -164,33 +254,10 @@ export function GameCanvas({
     canvas.width = width * dpr;
     canvas.height = height * dpr;
 
-    const archerImg = new Image();
-    archerImg.src = archerSvg;
-
-    const bowImg = new Image();
-    bowImg.src = recurveLongbowSvg;
-
-    const arrowImg = new Image();
-    arrowImg.src = arrowSvg;
-
-    const orcGruntImg = new Image();
-    orcGruntImg.src = orcGruntSvg;
-
     let animationFrameId = 0;
     let lastTime = performance.now();
-
-    //// ------------ mouse aim listener -------------------------------
-    let mousePos: { x: number; y: number } | null = null;
-
-    const onMouseMove = (e: MouseEvent) => {
-      mousePos = getMousePos(canvas, e, width, height);
-      const dx = Math.max(0, mousePos.x - frontShoulder.x);
-      const dy = mousePos.y - frontShoulder.y;
-      launchAngle.current = Math.atan2(dy, dx);
-    };
-
-    window.addEventListener("mousemove", onMouseMove);
-    // --------------------------------------------------------------
+    let prevArcherX = latestRef.current.archerX;
+    let walkPhase = 0;
 
     const render = (now: number) => {
       const dt = Math.min(0.05, (now - lastTime) / 1000);
@@ -205,24 +272,38 @@ export function GameCanvas({
       ctx.fillRect(0, groundY, width, height - groundY);
 
       // Archer, animated arms, bow, and nocked arrow
-      renderArcher({
-        ctx,
-        bodyImg: archerImg,
-        bowImg,
-        arrowImg,
-        x: archerX,
-        y: archerY,
-        aimAngle: launchAngle.current,
-        power: latestRef.current.power,
-        isCharging: latestRef.current.phase === "charging",
-      });
+      const currentArcherX = latestRef.current.archerX;
+      const movedX = currentArcherX - prevArcherX;
+      prevArcherX = currentArcherX;
+      if (Math.abs(movedX) > 0.01) {
+        walkPhase += movedX * 0.15;
+      } else {
+        walkPhase = 0;
+      }
+
+      const sprites = spritesRef.current;
+      const aimAngle = getAimAngle(currentArcherX);
+      if (sprites) {
+        renderArcher({
+          ctx,
+          bodyImg: sprites.archer,
+          bowImg: sprites.bow,
+          arrowImg: sprites.arrow,
+          x: currentArcherX,
+          y: archerY,
+          aimAngle,
+          power: latestRef.current.power,
+          isCharging: latestRef.current.phase === "charging",
+          walkPhase,
+        });
+      }
 
       // orc grunt on opposite side
       const orcX = width - ORC_W - 24;
       const orcY = groundY - ORC_H + 10;
       const orcHitboxes = getFigureHitboxes(orcX, orcY, ORC_W, ORC_H, groundY);
-      if (orcGruntImg.complete && orcGruntImg.naturalWidth > 0) {
-        ctx.drawImage(orcGruntImg, orcX, orcY, ORC_W, ORC_H);
+      if (sprites?.orcGrunt.complete && sprites.orcGrunt.naturalWidth > 0) {
+        ctx.drawImage(sprites.orcGrunt, orcX, orcY, ORC_W, ORC_H);
       }
 
       if (latestRef.current.showHitboxes) {
@@ -245,8 +326,12 @@ export function GameCanvas({
         ctx.restore();
       }
 
-      // Aim line from the bow along launchAngle
-      const aimOrigin = getBowPivot(frontShoulder, launchAngle.current);
+      // Aim line from the bow along aimAngle
+      const currentFrontShoulder = getArcherFrontShoulder(
+        currentArcherX,
+        archerY,
+      );
+      const aimOrigin = getBowPivot(currentFrontShoulder, aimAngle);
       ctx.save();
       ctx.strokeStyle = "rgba(226, 232, 240, 0.35)";
       ctx.lineWidth = 1.5;
@@ -254,8 +339,8 @@ export function GameCanvas({
       ctx.beginPath();
       ctx.moveTo(aimOrigin.x, aimOrigin.y);
       ctx.lineTo(
-        aimOrigin.x + Math.cos(launchAngle.current) * 48,
-        aimOrigin.y + Math.sin(launchAngle.current) * 48,
+        aimOrigin.x + Math.cos(aimAngle) * 48,
+        aimOrigin.y + Math.sin(aimAngle) * 48,
       );
       ctx.stroke();
       ctx.restore();
@@ -299,7 +384,7 @@ export function GameCanvas({
 
         activeArrows.push(arrow);
 
-        if (arrowImg.complete && arrowImg.naturalWidth > 0) {
+        if (sprites?.arrow.complete && sprites.arrow.naturalWidth > 0) {
           ctx.save();
           if (arrow.stuck) {
             ctx.globalAlpha = Math.max(
@@ -310,7 +395,7 @@ export function GameCanvas({
           ctx.translate(arrow.x, arrow.y);
           ctx.rotate(arrow.angle);
           ctx.drawImage(
-            arrowImg,
+            sprites.arrow,
             -STANDARD_ARROW_CONFIG.width,
             -STANDARD_ARROW_CONFIG.height / 2,
             STANDARD_ARROW_CONFIG.width,
@@ -325,11 +410,8 @@ export function GameCanvas({
     };
 
     animationFrameId = requestAnimationFrame(render);
-    return () => {
-      cancelAnimationFrame(animationFrameId);
-      window.removeEventListener("mousemove", onMouseMove);
-    };
-  }, [width, height]);
+    return () => cancelAnimationFrame(animationFrameId);
+  }, [width, height, archerX]);
 
   return (
     <canvas ref={canvasRef} className="game-canvas" style={{ width, height }} />
