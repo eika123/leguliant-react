@@ -1,9 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 200" width="140" height="200">
-  <!-- Green Tunic (facing screen) -->
-  <path d="M41 60 L77 60 L81 134 L38 134 Z" fill="#2e7d32" stroke="#1b4d1e" stroke-width="2.5" stroke-linejoin="round" />
+  <!-- Green Tunic (sloped shoulders, long skirt covering upper thighs) -->
+  <path d="M43 63 Q58 55, 74 63 L79 138 L39 138 Z" fill="#2e7d32" stroke="#1b4d1e" stroke-width="2.5" stroke-linejoin="round" />
 
-  <!-- Grey-ish Ranger Vest / Mantle -->
-  <path d="M40 58 L78 58 L79 97 L59 105 L39 97 Z" fill="#7c8798" stroke="#334155" stroke-width="2.5" stroke-linejoin="round" />
+  <!-- Grey-ish Ranger Vest / Mantle (tapered, non-boxy shoulders) -->
+  <path d="M42 62 Q58 54, 75 62 L76 96 L58 104 L41 96 Z" fill="#7c8798" stroke="#334155" stroke-width="2.5" stroke-linejoin="round" />
   <!-- Belt -->
   <rect x="38" y="108" width="42" height="7" rx="2" fill="#5c3a21" stroke="#2e1d10" stroke-width="2" />
 

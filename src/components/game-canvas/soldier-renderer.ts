@@ -288,11 +288,11 @@ export function drawSoldierCloak(
   const clampSplitRatio = 92 / 200;
   const srcSplitY = cloakImg.naturalHeight * clampSplitRatio;
   const destSplitY = rig.height * clampSplitRatio;
-  const centerX = x + rig.width / 2;
+  const cloakCenterX = x + rig.width * (56 / 140);
 
-  // 1. Upper cloak: narrowed with the torso so it stays flush under the quiver with no gap
+  // 1. Upper cloak: narrowed with the torso around spine center so it stays flush under the quiver
   ctx.save();
-  ctx.translate(centerX - rig.width * (2 / 140), y);
+  ctx.translate(cloakCenterX, y);
   ctx.scale(torsoScaleX, 1);
   ctx.drawImage(
     cloakImg,
@@ -300,7 +300,7 @@ export function drawSoldierCloak(
     0,
     cloakImg.naturalWidth,
     srcSplitY,
-    -rig.width / 2,
+    -rig.width * (56 / 140),
     0,
     rig.width,
     destSplitY + 2,
@@ -308,7 +308,7 @@ export function drawSoldierCloak(
   ctx.restore();
 
   // 2. Lower cloak: pivots below the quiver clamp and billows behind the runner
-  const clampX = x + rig.width * (48 / 140);
+  const clampX = x + rig.width * (44 / 140);
   const clampY = y + destSplitY;
   const flutter = Math.sin(runPhase * Math.PI * 4 - 0.5) * 0.09;
   const baseSwing = backpedaling ? -0.14 : 0.36;
@@ -324,7 +324,7 @@ export function drawSoldierCloak(
     srcSplitY - 3,
     cloakImg.naturalWidth,
     cloakImg.naturalHeight - srcSplitY + 3,
-    -rig.width * (48 / 140),
+    -rig.width * (44 / 140),
     -3,
     rig.width,
     rig.height - destSplitY + 3,
@@ -393,9 +393,9 @@ export function drawSoldierQuiver(
   }
 
   // Leather shoulder strap visually pinning the upper cloak to the elf's back/shoulder
-  const strapStartX = x + rig.width * (47 / 140);
-  const strapStartY = y + rig.height * (78 / 200);
-  const strapEndX = x + rig.width * (65 / 140);
+  const strapStartX = x + rig.width * (45 / 140);
+  const strapStartY = y + rig.height * (84 / 200);
+  const strapEndX = x + rig.width * (60 / 140);
   const strapEndY = y + rig.height * (62 / 200);
   ctx.save();
   ctx.lineCap = "round";
@@ -410,12 +410,12 @@ export function drawSoldierQuiver(
   ctx.stroke();
   ctx.restore();
 
-  // Shift flush onto the back edge of the narrowed torso & upper cloak without squashing
-  const anchorX = x + rig.width * (49 / 140);
-  const anchorY = y + rig.height * (78 / 200);
+  // Slope diagonally across the back (-0.28 rad + SVG's -16 deg = ~-32 deg) so arrows stay clear of face
+  const anchorX = x + rig.width * (44 / 140);
+  const anchorY = y + rig.height * (86 / 200);
   ctx.save();
   ctx.translate(anchorX, anchorY);
-  ctx.rotate(0.16);
+  ctx.rotate(-0.28);
   ctx.drawImage(
     quiverImg,
     -rig.width * (36 / 140),
@@ -427,9 +427,9 @@ export function drawSoldierQuiver(
 }
 
 /**
- * Renders the soldier's body sprite (head + torso).
- * Optional `torsoScaleX` narrows only the torso (below the neck) for running poses,
- * keeping the head un-squashed.
+ * Renders the soldier's body sprite (head + torso + tunic skirt).
+ * Optional `torsoScaleX` narrows the upper torso (below the neck) for running poses,
+ * keeping the head un-squashed and flaring/wobbling the tunic skirt with `runPhase`.
  */
 export function drawSoldierBody(
   ctx: CanvasRenderingContext2D,
@@ -438,6 +438,7 @@ export function drawSoldierBody(
   y: number,
   rig: SoldierRigConfig,
   torsoScaleX = 1,
+  runPhase = 0,
 ): void {
   if (!bodyImg.complete || bodyImg.naturalWidth <= 0) return;
 
@@ -461,8 +462,15 @@ export function drawSoldierBody(
   }
 
   const headSplitRatio = 56 / 200;
-  const srcSplitY = bodyImg.naturalHeight * headSplitRatio;
-  const destSplitY = rig.height * headSplitRatio;
+  const skirtSplitRatio = 115 / 200;
+  const hemRatio = 142 / 200;
+
+  const srcHeadY = bodyImg.naturalHeight * headSplitRatio;
+  const destHeadY = rig.height * headSplitRatio;
+  const srcSkirtY = bodyImg.naturalHeight * skirtSplitRatio;
+  const destSkirtY = rig.height * skirtSplitRatio;
+  const srcHemY = bodyImg.naturalHeight * hemRatio;
+  const destHemY = rig.height * hemRatio;
 
   // 1. Head (unscaled)
   ctx.drawImage(
@@ -470,34 +478,72 @@ export function drawSoldierBody(
     0,
     0,
     bodyImg.naturalWidth,
-    srcSplitY,
+    srcHeadY,
     x,
     y,
     rig.width,
-    destSplitY,
+    destHeadY,
   );
 
-  // 2. Torso (narrowed horizontally around its center) + forward-facing belt buckle
-  const centerX = x + rig.width / 2;
+  // 2. Upper torso (belt & above, narrowed around spine/head center 58/140)
+  const torsoCenterX = x + rig.width * (58 / 140);
+  const torsoAnchorOffsetX = -rig.width * (58 / 140);
   ctx.save();
-  ctx.translate(centerX, y + destSplitY);
+  ctx.translate(torsoCenterX, y + destHeadY);
   ctx.scale(torsoScaleX, 1);
   ctx.drawImage(
     bodyImg,
     0,
-    srcSplitY,
+    srcHeadY,
     bodyImg.naturalWidth,
-    bodyImg.naturalHeight - srcSplitY,
-    -rig.width / 2,
+    srcSkirtY - srcHeadY,
+    torsoAnchorOffsetX,
     0,
     rig.width,
-    rig.height - destSplitY,
+    destSkirtY - destHeadY + 0.6,
   );
+  ctx.restore();
+
+  // 3. Lower tunic skirt (flares outward from waist + wobbles in sync with the running legs)
+  const strideFactor = Math.sin(runPhase * Math.PI * 2);
+  const hemFlare = 1.15 + Math.abs(strideFactor) * 0.25;
+  const hemSway = strideFactor * 4.5;
+  const stripCount = 8;
+  const srcStripH = (srcHemY - srcSkirtY) / stripCount;
+  const destStripH = (destHemY - destSkirtY) / stripCount;
+
+  for (let i = 0; i < stripCount; i++) {
+    const u = (i + 0.5) / stripCount;
+    const stripScaleX = torsoScaleX + (hemFlare - torsoScaleX) * u;
+    const stripShiftX = hemSway * u * u;
+    const overlap = i < stripCount - 1 ? 0.6 : 0;
+
+    ctx.save();
+    ctx.translate(torsoCenterX + stripShiftX, y + destSkirtY + i * destStripH);
+    ctx.scale(stripScaleX, 1);
+    ctx.drawImage(
+      bodyImg,
+      0,
+      srcSkirtY + i * srcStripH,
+      bodyImg.naturalWidth,
+      srcStripH + overlap,
+      torsoAnchorOffsetX,
+      0,
+      rig.width,
+      destStripH + overlap,
+    );
+    ctx.restore();
+  }
+
+  // 4. Belt buckle (drawn on top of the belt/skirt seam so it never gets clipped)
+  ctx.save();
+  ctx.translate(torsoCenterX, y + destHeadY);
+  ctx.scale(torsoScaleX, 1);
   ctx.fillStyle = "#cbd5e1";
   ctx.beginPath();
   ctx.roundRect(
-    -rig.width / 2 + rig.width * (68 / 140),
-    buckleY - destSplitY,
+    torsoAnchorOffsetX + rig.width * (67 / 140),
+    buckleY - destHeadY,
     buckleW * 0.75,
     buckleH,
     1.2,

@@ -283,6 +283,8 @@ export function renderArcher({
       bodyScaleX,
     );
   }
+  // Draw legs behind the tunic so the skirt covers the upper thighs while staying in front of the cloak
+  drawSoldierLegs(ctx, x, y, rig, walkPhase, isMoving, runBobY);
   // When standing, keep the quiver mostly tucked under the flowing hair
   if (quiverImg && !isMoving) {
     drawSoldierQuiver(ctx, quiverImg, x, y, rig, false);
@@ -290,12 +292,11 @@ export function renderArcher({
   if (hairImg) {
     drawSoldierHair(ctx, hairImg, x, y, rig, walkPhase, isMoving, backpedaling);
   }
-  drawSoldierBody(ctx, bodyImg, x, y, rig, bodyScaleX);
-  // When running, bring the quiver out flush against the narrowed back clamping the upper cloak
+  drawSoldierBody(ctx, bodyImg, x, y, rig, bodyScaleX, walkPhase);
+  // When running, bring the sloped quiver out on top clamping the upper cloak
   if (quiverImg && isMoving) {
     drawSoldierQuiver(ctx, quiverImg, x, y, rig, true);
   }
-  drawSoldierLegs(ctx, x, y, rig, walkPhase, isMoving, runBobY);
 
   const effectiveAimAngle = facingLeft ? -0.12 : aimAngle;
   const { nockLocalX, bowPivot } = drawArcherBowArms(
