@@ -7,20 +7,20 @@
   <!-- Long Grey Cloak (back layer, masking most of the green) -->
   <path d="M46 56 L18 168 L58 158 L64 62 Z" fill="#64748b" stroke="#334155" stroke-width="2.5" stroke-linejoin="round" />
 
-  <!-- Tall Legs & Boots -->
-  <rect x="46" y="130" width="10" height="46" rx="4" fill="#475569" stroke="#1e293b" stroke-width="2" />
-  <rect x="61" y="130" width="10" height="46" rx="4" fill="#475569" stroke="#1e293b" stroke-width="2" />
-  <rect x="44" y="170" width="15" height="12" rx="4" fill="#3f2e21" stroke="#1e150e" stroke-width="2" />
-  <rect x="60" y="170" width="17" height="12" rx="4" fill="#3f2e21" stroke="#1e150e" stroke-width="2" />
+  <!-- Tall Legs & Boots (subtle perspective aligned with cloak) -->
+  <rect x="43" y="128" width="11" height="46" rx="4" transform="rotate(8 48 130)" fill="#475569" stroke="#1e293b" stroke-width="2" />
+  <rect x="37" y="170" width="16" height="12" rx="4" fill="#3f2e21" stroke="#1e150e" stroke-width="2" />
+  <rect x="64" y="128" width="11" height="43" rx="4" transform="rotate(-8 69 130)" fill="#3b4759" stroke="#1e293b" stroke-width="2" />
+  <rect x="69" y="167" width="16" height="12" rx="4" fill="#35261b" stroke="#1e150e" stroke-width="2" />
 
-  <!-- Green Tunic (partially visible underneath grey gear) -->
-  <path d="M43 60 L73 60 L77 134 L40 134 Z" fill="#2e7d32" stroke="#1b4d1e" stroke-width="2.5" stroke-linejoin="round" />
+  <!-- Green Tunic (facing screen) -->
+  <path d="M41 60 L77 60 L81 134 L38 134 Z" fill="#2e7d32" stroke="#1b4d1e" stroke-width="2.5" stroke-linejoin="round" />
 
-  <!-- Grey-ish Ranger Vest / Mantle masking upper & side green -->
-  <path d="M41 58 L74 58 L76 96 L58 104 L40 96 Z" fill="#7c8798" stroke="#334155" stroke-width="2.5" stroke-linejoin="round" />
+  <!-- Grey-ish Ranger Vest / Mantle -->
+  <path d="M40 58 L78 58 L79 97 L59 105 L39 97 Z" fill="#7c8798" stroke="#334155" stroke-width="2.5" stroke-linejoin="round" />
   <!-- Belt -->
-  <rect x="40" y="108" width="36" height="7" rx="2" fill="#5c3a21" stroke="#2e1d10" stroke-width="2" />
-  <rect x="55" y="107" width="7" height="9" rx="1.5" fill="#cbd5e1" />
+  <rect x="38" y="108" width="42" height="7" rx="2" fill="#5c3a21" stroke="#2e1d10" stroke-width="2" />
+  <rect x="56" y="107" width="7" height="9" rx="1.5" fill="#cbd5e1" />
 
   <!-- Long Hair (back flow) -->
   <path d="M44 26 C30 34, 26 70, 30 108 C38 102, 44 86, 46 62 Z" fill="#d4a359" stroke="#785121" stroke-width="2" stroke-linejoin="round" />
