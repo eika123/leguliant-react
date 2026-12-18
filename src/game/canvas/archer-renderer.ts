@@ -392,6 +392,9 @@ export interface RenderArcherParams {
   moveDir?: number;
   meleePose?: MeleeRenderPose;
   deathProgress?: number;
+  bodyFilter?: string;
+  hairFilter?: string;
+  cloakFilter?: string;
   rig?: ArcherRigConfig;
   bow?: BowConfig;
   arrow?: ArrowSpriteConfig;
@@ -1032,6 +1035,9 @@ export function renderArcher({
   moveDir = 0,
   meleePose,
   deathProgress = 0,
+  bodyFilter,
+  hairFilter,
+  cloakFilter,
   rig = ELF_ARCHER_RIG,
   bow = RECURVE_LONGBOW_CONFIG,
   arrow = STANDARD_ARROW_CONFIG,
@@ -1078,6 +1084,8 @@ export function renderArcher({
 
   // 1. Cloak & legs stay grounded below the waist bend
   if (cloakImg) {
+    ctx.save();
+    if (cloakFilter) ctx.filter = cloakFilter;
     drawSoldierCloak(
       ctx,
       cloakImg,
@@ -1089,6 +1097,7 @@ export function renderArcher({
       isBackpedaling,
       bodyScaleX,
     );
+    ctx.restore();
   }
   drawSoldierLegs(ctx, x, y, rig, walkPhase, isMoving, runBobY);
 
@@ -1101,6 +1110,8 @@ export function renderArcher({
   }
 
   if (hairImg) {
+    ctx.save();
+    if (hairFilter) ctx.filter = hairFilter;
     drawSoldierHair(
       ctx,
       hairImg,
@@ -1111,8 +1122,12 @@ export function renderArcher({
       isMoving,
       isBackpedaling,
     );
+    ctx.restore();
   }
+  ctx.save();
+  if (bodyFilter) ctx.filter = bodyFilter;
   drawSoldierBody(ctx, bodyImg, x, y, rig, bodyScaleX, walkPhase);
+  ctx.restore();
   // Render quiver & strap on the near (drawing-arm) side in front of hair/body, behind the drawing arm
   if (quiverImg && !isMoving) {
     drawQuiverStrap(ctx, x, y, rig);

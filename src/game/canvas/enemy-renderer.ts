@@ -54,6 +54,9 @@ const trollRatio = (x: number, y: number): Point => ({
 
 const ENEMY_ANIMATION_CONFIG = {
   runForwardLeanRad: -0.06,
+  pushForwardLeanRad: -0.22,
+  pushHandForwardRatio: 0.88,
+  pushHandDropPx: 8,
   runArmSwingHorizontalRatio: 0.58,
   runArmSwingVerticalRatio: 0.16,
   runArmRestDropRatio: 0.55,
@@ -526,6 +529,7 @@ export function renderHumanoidEnemy(
   enemy: Enemy,
   bodyImage: HTMLImageElement,
   attackDurationSec: number,
+  isPushingRam = false,
 ): void {
   if (!isHumanoidEnemyType(enemy.type)) return;
   const rig = HUMANOID_ENEMY_RIGS[enemy.type];
@@ -566,6 +570,10 @@ export function renderHumanoidEnemy(
     );
     ctx.rotate(easedFall * (Math.PI / 2));
     ctx.translate(-centerX, -feetY);
+  } else if (isPushingRam) {
+    ctx.translate(centerX, centerY + pelvisBobY * 0.5);
+    ctx.rotate(ENEMY_ANIMATION_CONFIG.pushForwardLeanRad);
+    ctx.translate(-centerX, -centerY);
   } else if (isRunning) {
     ctx.translate(centerX, centerY + pelvisBobY);
     ctx.rotate(ENEMY_ANIMATION_CONFIG.runForwardLeanRad);
@@ -583,12 +591,19 @@ export function renderHumanoidEnemy(
   };
 
   // 1. Back arm (behind torso)
-  const backHandTarget = isRunning
-    ? computeEnemyRunArmTarget(backShoulder, enemy.walkPhase, 0.5, armReachPx)
-    : {
-        x: backShoulder.x + armReachPx * 0.2,
-        y: backShoulder.y + armReachPx * 0.65,
-      };
+  const backHandTarget = isPushingRam
+    ? {
+        x:
+          backShoulder.x -
+          armReachPx * ENEMY_ANIMATION_CONFIG.pushHandForwardRatio,
+        y: backShoulder.y + ENEMY_ANIMATION_CONFIG.pushHandDropPx - 6,
+      }
+    : isRunning
+      ? computeEnemyRunArmTarget(backShoulder, enemy.walkPhase, 0.5, armReachPx)
+      : {
+          x: backShoulder.x + armReachPx * 0.2,
+          y: backShoulder.y + armReachPx * 0.65,
+        };
   drawEnemyArm(ctx, backShoulder, backHandTarget, rig, rig.backArmColor, null);
 
   // 2. Articulated 2-bone IK soldier legs mirrored to face left
@@ -606,8 +621,16 @@ export function renderHumanoidEnemy(
   // 3. Torso + head SVG
   ctx.drawImage(bodyImage, enemy.x, enemy.y, rig.width, rig.height);
 
-  // 4. Front weapon arm (in front of torso)
-  if (enemy.isSwinging && attackDurationSec > 0) {
+  // 4. Front weapon arm (in front of torso) — braced forward without weapon while pushing a ram
+  if (isPushingRam) {
+    const pushHandTarget: Point = {
+      x:
+        frontShoulder.x -
+        armReachPx * ENEMY_ANIMATION_CONFIG.pushHandForwardRatio,
+      y: frontShoulder.y + ENEMY_ANIMATION_CONFIG.pushHandDropPx,
+    };
+    drawEnemyArm(ctx, frontShoulder, pushHandTarget, rig, rig.armColor, null);
+  } else if (enemy.isSwinging && attackDurationSec > 0) {
     const swingProgress = enemy.attackElapsedSec / attackDurationSec;
     const swingPose = computeEnemySwingPose(
       frontShoulder,

@@ -15,6 +15,7 @@ import {
   ENEMY_DEATH_DURATION_SEC,
   ENEMY_DEFINITIONS,
   getEnemyHitboxes,
+  getRamPusherCount,
   type Enemy,
   type EnemyType,
 } from "../state/enemies";
@@ -23,6 +24,16 @@ import { isHumanoidEnemyType, renderHumanoidEnemy } from "./enemy-renderer";
 
 const SCENE_STYLE_CONFIG = {
   groundColor: "#1d2b1f",
+  roadBaseColor: "#4b443c",
+  roadEdgeColor: "#2f2a24",
+  roadStoneColor: "#61594f",
+  wallBaseColor: "#475569",
+  wallDarkColor: "#334155",
+  wallHighlightColor: "#64748b",
+  wallMortarColor: "#1e293b",
+  gateWoodColor: "#4a2e1b",
+  gateIronColor: "#1e293b",
+  gateDangerLineColor: "rgba(239, 68, 68, 0.55)",
   hitboxLineWidthPx: 1.5,
   headHitboxColor: "#ef4444",
   bodyHitboxColor: "#f59e0b",
@@ -57,6 +68,8 @@ const SCENE_STYLE_CONFIG = {
   damageCritColor: "#facc15",
   damagePlayerColor: "#f87171",
   damageHealColor: "#4ade80",
+  damageFireColor: "#fb923c",
+  damageImmuneColor: "#cbd5e1",
   damageOutlineColor: "#0f172a",
   damageOutlineWidthPx: 4,
   damageCritPopDurationSec: 0.14,
@@ -73,6 +86,124 @@ export function drawGround(
 ): void {
   ctx.fillStyle = SCENE_STYLE_CONFIG.groundColor;
   ctx.fillRect(0, groundY, canvasWidthPx, canvasHeightPx - groundY);
+}
+
+/**
+ * Draws the cobblestone road leading away from the fortress gate, the stone
+ * battlement wall on the left, the arched iron-bound gate, and a subtle danger line
+ * showing how close the battering ram is allowed to get.
+ */
+export function drawFortressWallAndRoad(
+  ctx: CanvasRenderingContext2D,
+  canvasWidthPx: number,
+  groundY: number,
+  wallWidthPx: number,
+  wallHeightPx: number,
+  gateDangerBufferPx: number,
+): void {
+  const wallTopY = groundY - wallHeightPx;
+
+  // 1. Cobblestone road extending from the fortress gate to the right edge
+  const roadTopY = groundY - 10;
+  const roadHeightPx = 30;
+  ctx.save();
+  ctx.fillStyle = SCENE_STYLE_CONFIG.roadBaseColor;
+  ctx.fillRect(wallWidthPx - 12, roadTopY, canvasWidthPx - wallWidthPx + 12, roadHeightPx);
+  ctx.fillStyle = SCENE_STYLE_CONFIG.roadEdgeColor;
+  ctx.fillRect(wallWidthPx - 12, roadTopY, canvasWidthPx - wallWidthPx + 12, 3);
+  ctx.fillRect(
+    wallWidthPx - 12,
+    roadTopY + roadHeightPx - 3,
+    canvasWidthPx - wallWidthPx + 12,
+    3,
+  );
+  ctx.fillStyle = SCENE_STYLE_CONFIG.roadStoneColor;
+  for (let stoneX = wallWidthPx + 8; stoneX < canvasWidthPx; stoneX += 36) {
+    ctx.fillRect(stoneX, roadTopY + 7, 20, 6);
+    ctx.fillRect(stoneX + 14, roadTopY + 16, 18, 6);
+  }
+
+  // Subtle forbidden-zone line in front of the gate for the battering ram
+  const dangerX = wallWidthPx + gateDangerBufferPx;
+  ctx.strokeStyle = SCENE_STYLE_CONFIG.gateDangerLineColor;
+  ctx.lineWidth = 2;
+  ctx.setLineDash([6, 5]);
+  ctx.beginPath();
+  ctx.moveTo(dangerX, roadTopY - 6);
+  ctx.lineTo(dangerX, roadTopY + roadHeightPx + 4);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // 2. Fortress wall masonry body
+  ctx.fillStyle = SCENE_STYLE_CONFIG.wallBaseColor;
+  ctx.fillRect(0, wallTopY, wallWidthPx, wallHeightPx + 8);
+  ctx.strokeStyle = SCENE_STYLE_CONFIG.wallMortarColor;
+  ctx.lineWidth = 1.5;
+
+  const rowHeightPx = 22;
+  const blockWidthPx = 44;
+  for (let row = 0; row * rowHeightPx < wallHeightPx; row++) {
+    const y = wallTopY + row * rowHeightPx;
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(wallWidthPx, y);
+    ctx.stroke();
+    const rowOffset = (row % 2) * (blockWidthPx / 2);
+    for (let x = rowOffset; x < wallWidthPx; x += blockWidthPx) {
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x, Math.min(groundY, y + rowHeightPx));
+      ctx.stroke();
+    }
+  }
+
+  // Right vertical stone edge highlight + shadow
+  ctx.fillStyle = SCENE_STYLE_CONFIG.wallDarkColor;
+  ctx.fillRect(wallWidthPx - 10, wallTopY, 10, wallHeightPx + 8);
+
+  // 3. Battlement parapet ledge & merlons along the top
+  ctx.fillStyle = SCENE_STYLE_CONFIG.wallHighlightColor;
+  ctx.fillRect(0, wallTopY - 8, wallWidthPx + 6, 10);
+  ctx.strokeRect(0, wallTopY - 8, wallWidthPx + 6, 10);
+
+  const merlonWidthPx = 28;
+  const merlonGapPx = 18;
+  const merlonHeightPx = 18;
+  for (let x = 8; x + merlonWidthPx <= wallWidthPx; x += merlonWidthPx + merlonGapPx) {
+    ctx.fillStyle = SCENE_STYLE_CONFIG.wallBaseColor;
+    ctx.fillRect(x, wallTopY - 8 - merlonHeightPx, merlonWidthPx, merlonHeightPx);
+    ctx.strokeRect(x, wallTopY - 8 - merlonHeightPx, merlonWidthPx, merlonHeightPx);
+  }
+
+  // 4. Arched iron-bound fortress gate at the right base of the wall
+  const gateWidthPx = 68;
+  const gateHeightPx = 96;
+  const gateX = wallWidthPx - gateWidthPx - 8;
+  const gateY = groundY - gateHeightPx;
+  ctx.fillStyle = SCENE_STYLE_CONFIG.gateWoodColor;
+  ctx.strokeStyle = SCENE_STYLE_CONFIG.gateIronColor;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(gateX, groundY + 4);
+  ctx.lineTo(gateX, gateY + 28);
+  ctx.arc(gateX + gateWidthPx / 2, gateY + 28, gateWidthPx / 2, Math.PI, 0);
+  ctx.lineTo(gateX + gateWidthPx, groundY + 4);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Gate vertical planks & iron crossbars
+  ctx.lineWidth = 2;
+  for (let plankX = gateX + 16; plankX < gateX + gateWidthPx; plankX += 16) {
+    ctx.beginPath();
+    ctx.moveTo(plankX, gateY + 6);
+    ctx.lineTo(plankX, groundY + 4);
+    ctx.stroke();
+  }
+  ctx.fillStyle = SCENE_STYLE_CONFIG.gateIronColor;
+  ctx.fillRect(gateX + 2, gateY + 44, gateWidthPx - 4, 6);
+  ctx.fillRect(gateX + 2, gateY + 72, gateWidthPx - 4, 6);
+  ctx.restore();
 }
 
 /** Draws debug outlines around a figure's head (red) and body (amber) hitboxes. */
@@ -132,6 +263,58 @@ function drawEnemyHealthBar(
   ctx.restore();
 }
 
+function drawBurningFlames(
+  ctx: CanvasRenderingContext2D,
+  enemy: Enemy,
+  widthPx: number,
+  heightPx: number,
+  elapsedTimeSec: number,
+): void {
+  const flameCount = 5;
+  ctx.save();
+  for (let index = 0; index < flameCount; index++) {
+    const ratioX = 0.16 + (index / (flameCount - 1)) * 0.68;
+    const flicker =
+      Math.sin(elapsedTimeSec * 14 + index * 2.1) * 0.25 +
+      Math.cos(elapsedTimeSec * 9 - index * 1.4) * 0.15;
+    const flameHeightPx = (24 + (index % 2) * 10) * (1 + flicker);
+    const flameWidthPx = 12 + (index % 3) * 3;
+    const baseX = enemy.x + widthPx * ratioX;
+    const baseY = enemy.y + heightPx * (index % 2 === 0 ? 0.34 : 0.62);
+
+    ctx.fillStyle = "rgba(234, 88, 12, 0.9)";
+    ctx.beginPath();
+    ctx.moveTo(baseX - flameWidthPx / 2, baseY);
+    ctx.quadraticCurveTo(
+      baseX - flameWidthPx * 0.35,
+      baseY - flameHeightPx * 0.7,
+      baseX + flicker * 6,
+      baseY - flameHeightPx,
+    );
+    ctx.quadraticCurveTo(
+      baseX + flameWidthPx * 0.35,
+      baseY - flameHeightPx * 0.7,
+      baseX + flameWidthPx / 2,
+      baseY,
+    );
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = "rgba(250, 204, 21, 0.9)";
+    ctx.beginPath();
+    ctx.moveTo(baseX - flameWidthPx * 0.26, baseY);
+    ctx.quadraticCurveTo(
+      baseX,
+      baseY - flameHeightPx * 0.65,
+      baseX + flameWidthPx * 0.26,
+      baseY,
+    );
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
 /**
  * Draws all living enemies with grounded shadows, a subtle running bob/rock
  * driven by `walkPhase`, overhead health bars once damaged, and optional hitboxes.
@@ -142,6 +325,7 @@ export function drawEnemies(
   enemyImages: Record<EnemyType, HTMLImageElement> | undefined,
   groundY: number,
   shouldShowHitboxes: boolean,
+  elapsedTimeSec = 0,
 ): void {
   if (!enemyImages) return;
 
@@ -151,7 +335,21 @@ export function drawEnemies(
 
     const definition = ENEMY_DEFINITIONS[enemy.type];
     const centerX = enemy.x + definition.widthPx / 2;
-    const isRunning = enemy.state === "running";
+    const isRamMoving =
+      enemy.type === "battering-ram" &&
+      enemy.state === "running" &&
+      getRamPusherCount(enemies, enemy.id) > 0;
+    const isRunning =
+      enemy.type === "battering-ram" ? isRamMoving : enemy.state === "running";
+    const isPushingRam =
+      enemy.state !== "dead" &&
+      enemy.pushedRamId !== undefined &&
+      enemies.some(
+        (candidate) =>
+          candidate.id === enemy.pushedRamId &&
+          candidate.type === "battering-ram" &&
+          candidate.state !== "dead",
+      );
     const isDead = enemy.state === "dead";
     const deathProgress = isDead
       ? Math.min(1, enemy.deathElapsedSec / ENEMY_DEATH_DURATION_SEC)
@@ -202,7 +400,13 @@ export function drawEnemies(
     ctx.restore();
 
     if (isHumanoidEnemyType(enemy.type)) {
-      renderHumanoidEnemy(ctx, enemy, image, definition.attackDurationSec);
+      renderHumanoidEnemy(
+        ctx,
+        enemy,
+        image,
+        definition.attackDurationSec,
+        isPushingRam,
+      );
     } else {
       ctx.save();
       ctx.globalAlpha = deathAlpha;
@@ -219,6 +423,16 @@ export function drawEnemies(
         definition.heightPx,
       );
       ctx.restore();
+    }
+
+    if (!isDead && enemy.isBurning) {
+      drawBurningFlames(
+        ctx,
+        enemy,
+        definition.widthPx,
+        definition.heightPx,
+        elapsedTimeSec,
+      );
     }
 
     drawEnemyHealthBar(ctx, enemy, definition.widthPx);
@@ -274,6 +488,16 @@ export function drawArrows(
       STANDARD_ARROW_CONFIG.width,
       STANDARD_ARROW_CONFIG.height,
     );
+    if (arrow.isFireArrow) {
+      ctx.fillStyle = "rgba(234, 88, 12, 0.9)";
+      ctx.beginPath();
+      ctx.ellipse(-4, 0, 11, 5.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "rgba(250, 204, 21, 0.95)";
+      ctx.beginPath();
+      ctx.ellipse(-2, 0, 6.5, 3.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.restore();
   }
 }
@@ -359,10 +583,18 @@ export function drawDamageNumbers(
         (SCENE_STYLE_CONFIG.damageCritPopPeakScale - 1) * popProgress;
     }
 
-    const fontSizePx = entry.isCrit
-      ? SCENE_STYLE_CONFIG.damageCritFontSizePx
-      : SCENE_STYLE_CONFIG.damageNormalFontSizePx;
-    const text = entry.isHeal ? `+${entry.value}` : String(entry.value);
+    const fontSizePx = entry.isImmune
+      ? 14
+      : entry.isCrit
+        ? SCENE_STYLE_CONFIG.damageCritFontSizePx
+        : SCENE_STYLE_CONFIG.damageNormalFontSizePx;
+    const text =
+      entry.textOverride ??
+      (entry.isImmune
+        ? "IMMUNE"
+        : entry.isHeal
+          ? `+${entry.value}`
+          : String(entry.value));
 
     ctx.save();
     ctx.globalAlpha = alpha;
@@ -372,13 +604,17 @@ export function drawDamageNumbers(
     ctx.strokeStyle = SCENE_STYLE_CONFIG.damageOutlineColor;
     ctx.lineWidth = SCENE_STYLE_CONFIG.damageOutlineWidthPx;
     ctx.strokeText(text, 0, 0);
-    ctx.fillStyle = entry.isHeal
-      ? SCENE_STYLE_CONFIG.damageHealColor
-      : entry.isPlayerDamage
-        ? SCENE_STYLE_CONFIG.damagePlayerColor
-        : entry.isCrit
-          ? SCENE_STYLE_CONFIG.damageCritColor
-          : SCENE_STYLE_CONFIG.damageNormalColor;
+    ctx.fillStyle = entry.isImmune
+      ? SCENE_STYLE_CONFIG.damageImmuneColor
+      : entry.isHeal
+        ? SCENE_STYLE_CONFIG.damageHealColor
+        : entry.isPlayerDamage
+          ? SCENE_STYLE_CONFIG.damagePlayerColor
+          : entry.isFire
+            ? SCENE_STYLE_CONFIG.damageFireColor
+            : entry.isCrit
+              ? SCENE_STYLE_CONFIG.damageCritColor
+              : SCENE_STYLE_CONFIG.damageNormalColor;
     ctx.fillText(text, 0, 0);
     ctx.restore();
   }

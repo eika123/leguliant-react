@@ -8,6 +8,7 @@ import { STRIDE_LENGTH_PX } from "../canvas/run-cycle";
 import { limitToRange, type Point } from "../math";
 import type { GroundBuff } from "./buffs";
 import type { Enemy } from "./enemies";
+import type { AllyArcherState } from "./levels";
 
 export type HitZone = "head" | "body";
 
@@ -51,6 +52,7 @@ export interface Arrow {
   isStuck: boolean;
   stuckElapsedSec: number;
   hitZone: HitZone | null;
+  isFireArrow: boolean;
   /** Target ID and relative offset so stuck arrows ride along with moving enemies. */
   attachedTargetId: string | null;
   attachedOffsetX: number;
@@ -62,11 +64,13 @@ export interface ArrowHitEvent {
   targetId: string;
   hitZone: HitZone;
   impactPower: number;
+  isFireArrow: boolean;
 }
 
 export interface DamageNumber {
   id: number;
   value: number;
+  textOverride?: string;
   x: number;
   y: number;
   velocityX: number;
@@ -74,6 +78,8 @@ export interface DamageNumber {
   isCrit: boolean;
   isPlayerDamage: boolean;
   isHeal: boolean;
+  isFire: boolean;
+  isImmune: boolean;
   elapsedSec: number;
   lifetimeSec: number;
 }
@@ -107,6 +113,7 @@ export interface GameWorldState {
   aimAngleRad: number;
   groundY: number;
   enemies: Enemy[];
+  allies: AllyArcherState[];
   arrows: Arrow[];
   damageNumbers: DamageNumber[];
   bloodParticles: BloodParticle[];
@@ -288,6 +295,7 @@ export function createArrow(
   chargePower: number,
   bow: BowConfig,
   torsoScaleX = 1,
+  isFireArrow = false,
 ): Arrow {
   const boundedPower = limitToRange(
     chargePower,
@@ -318,6 +326,7 @@ export function createArrow(
     isStuck: false,
     stuckElapsedSec: 0,
     hitZone: null,
+    isFireArrow,
     attachedTargetId: null,
     attachedOffsetX: 0,
     attachedOffsetY: 0,
@@ -405,6 +414,7 @@ export function stepArrow(
         targetId: hit.target.id,
         hitZone: hit.hitZone,
         impactPower: arrow.impactPower,
+        isFireArrow: arrow.isFireArrow,
       },
     };
   }
@@ -479,6 +489,7 @@ export function createDamageNumber(
   spreadFactor: number = Math.random() * 2 - 1,
   isPlayerDamage = false,
   isHeal = false,
+  options?: { isFire?: boolean; isImmune?: boolean; textOverride?: string },
 ): DamageNumber {
   const lifetimeSec = isCrit
     ? DAMAGE_NUMBER_CONFIG.critLifetimeSec
@@ -490,6 +501,7 @@ export function createDamageNumber(
   return {
     id,
     value,
+    textOverride: options?.textOverride,
     x,
     y: y - DAMAGE_NUMBER_CONFIG.spawnOffsetAboveHeadPx,
     velocityX:
@@ -498,6 +510,8 @@ export function createDamageNumber(
     isCrit,
     isPlayerDamage,
     isHeal,
+    isFire: options?.isFire ?? false,
+    isImmune: options?.isImmune ?? false,
     elapsedSec: 0,
     lifetimeSec,
   };

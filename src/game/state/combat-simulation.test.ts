@@ -118,6 +118,7 @@ describe("combat-simulation", () => {
       isStuck: false,
       stuckElapsedSec: 0,
       hitZone: null,
+      isFireArrow: false,
       attachedTargetId: null,
       attachedOffsetX: 0,
       attachedOffsetY: 0,
@@ -137,6 +138,7 @@ describe("combat-simulation", () => {
         targetId: "orc-1",
         hitZone: "head",
         impactPower: 0.85,
+        isFireArrow: false,
       },
     ]);
 
@@ -167,6 +169,7 @@ describe("combat-simulation", () => {
       isStuck: false,
       stuckElapsedSec: 0,
       hitZone: null,
+      isFireArrow: false,
       attachedTargetId: null,
       attachedOffsetX: 0,
       attachedOffsetY: 0,

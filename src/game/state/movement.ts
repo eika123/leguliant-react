@@ -41,17 +41,18 @@ export function limitFrameDeltaSec(elapsedMs: number): number {
   return limitToRange(elapsedMs / MS_PER_SECOND, 0, MAX_FRAME_DELTA_SEC);
 }
 
-/** Advances `currentX` by movement speed and time delta while keeping the archer inside stage bounds. */
+/** Advances `currentX` by movement speed and time delta while keeping the archer inside `[minX, maxX]`. */
 export function stepArcherX(
   currentX: number,
   moveDirection: number,
   deltaTimeSec: number,
   stageWidthPx: number,
+  minX = 0,
+  maxX = Math.max(0, stageWidthPx - ARCHER_RIGHT_MARGIN_PX),
 ): number {
   if (moveDirection === 0) return currentX;
-  const maxArcherX = Math.max(0, stageWidthPx - ARCHER_RIGHT_MARGIN_PX);
   const nextX = currentX + moveDirection * MOVE_SPEED_PX_PER_SEC * deltaTimeSec;
-  return limitToRange(nextX, 0, maxArcherX);
+  return limitToRange(nextX, minX, maxX);
 }
 
 /** Subtracts non-negative `elapsedMs` from `remainingMs`, flooring the result at `0`. */

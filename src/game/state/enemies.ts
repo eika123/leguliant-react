@@ -14,7 +14,8 @@ export type EnemyType =
   | "cave-troll"
   | "moss-troll"
   | "forest-spider"
-  | "venom-spider";
+  | "venom-spider"
+  | "battering-ram";
 
 export type EnemyState = "running" | "attacking" | "dead";
 
@@ -31,6 +32,7 @@ export interface EnemyDefinition {
   attackDamage: number;
   attackDurationSec: number;
   attackCooldownSec: number;
+  isWoodenStructure?: boolean;
   hitboxRatios: FigureHitboxRatios;
 }
 
@@ -48,12 +50,22 @@ export interface Enemy {
   attackCooldownRemainingSec: number;
   hasDealtAttackDamage: boolean;
   deathElapsedSec: number;
+  /** Optional ID of a battering ram this enemy is actively pushing. */
+  pushedRamId?: string;
+  /** Rear crew slot index determining where this pusher stands behind the ram. */
+  ramPushSlotIndex?: number;
+  /** Active fire state (for wooden structures ignited by fire arrows). */
+  isBurning?: boolean;
+  burnRemainingSec?: number;
+  burnDamageBuffer?: number;
 }
 
 export interface AppliedArrowHit {
   targetId: string;
   damage: number;
   isCrit: boolean;
+  isFire?: boolean;
+  isImmune?: boolean;
   x: number;
   y: number;
 }
@@ -68,6 +80,15 @@ const SPIDER_HITBOX_RATIOS: FigureHitboxRatios = {
   headTopOffset: 0.38,
   bodyWidth: 0.56,
   bodyCenterBiasX: 0.58,
+};
+
+const RAM_HITBOX_RATIOS: FigureHitboxRatios = {
+  headWidth: 0.22,
+  headHeight: 0.24,
+  headCenterBiasX: 0.08,
+  headTopOffset: 0.45,
+  bodyWidth: 0.72,
+  bodyCenterBiasX: 0.52,
 };
 
 export const ENEMY_DEFINITIONS: Record<EnemyType, EnemyDefinition> = {
@@ -161,12 +182,44 @@ export const ENEMY_DEFINITIONS: Record<EnemyType, EnemyDefinition> = {
     attackCooldownSec: 0.8,
     hitboxRatios: SPIDER_HITBOX_RATIOS,
   },
+  "battering-ram": {
+    type: "battering-ram",
+    label: "Battering Ram",
+    widthPx: 190,
+    heightPx: 120,
+    groundOverlapPx: 6,
+    maxHp: 650,
+    moveSpeedPxPerSec: 0,
+    stopDistancePx: 12,
+    strideLengthPx: 120,
+    attackDamage: 100,
+    attackDurationSec: 0.8,
+    attackCooldownSec: 1.5,
+    isWoodenStructure: true,
+    hitboxRatios: RAM_HITBOX_RATIOS,
+  },
 };
+
+export const FIRE_ARROW_CONFIG = {
+  /** Probability `[0, 1]` that a fire arrow ignites a wooden structure on hit. */
+  ignitionChance: 0.6,
+  burnDurationSec: 6,
+  burnDamagePerSec: 36,
+  /** Direct impact bonus multiplier for fire arrows. */
+  impactDamageMultiplier: 1.25,
+} as const;
 
 export const ARROW_DAMAGE_CONFIG = {
   minBodyDamage: 15,
   maxBodyDamage: 60,
   headshotMultiplier: 2,
+} as const;
+
+export const RAM_CREW_CONFIG = {
+  /** Speed contributed to a battering ram by each living pushing troll. */
+  speedPerPusherPxPerSec: 12,
+  /** Horizontal offsets from `ram.x` placing trolls directly behind the ram's rear beam. */
+  slotOffsetsPx: [152, 206] as readonly number[],
 } as const;
 
 export const INITIAL_SPAWN_RANGE_CONFIG = {
@@ -329,26 +382,145 @@ export function stepEnemy(
   };
 }
 
+/** Counts living enemies currently assigned to push the specified battering ram. */
+export function getRamPusherCount(
+  enemies: readonly Enemy[],
+  ramId: string,
+): number {
+  let count = 0;
+  for (const enemy of enemies) {
+    if (enemy.state !== "dead" && enemy.pushedRamId === ramId) {
+      count += 1;
+    }
+  }
+  return count;
+}
+
 /**
  * Advances all enemies toward `archerCenterX` by `deltaTimeSec` and collects
  * any melee damage dealt to the player when an enemy swing reaches its hit frame.
+ * Battering rams only move while living trolls are pushing them.
  */
 export function stepEnemies(
   enemies: readonly Enemy[],
   archerCenterX: number,
   deltaTimeSec: number,
 ): { enemies: Enemy[]; playerDamage: number } {
+  const livingRamsById = new Map<string, Enemy>();
+  const pusherCountsByRamId = new Map<string, number>();
+
+  for (const enemy of enemies) {
+    if (enemy.state === "dead") continue;
+    if (enemy.type === "battering-ram") {
+      livingRamsById.set(enemy.id, enemy);
+    }
+  }
+  for (const enemy of enemies) {
+    if (
+      enemy.state !== "dead" &&
+      enemy.pushedRamId !== undefined &&
+      livingRamsById.has(enemy.pushedRamId)
+    ) {
+      pusherCountsByRamId.set(
+        enemy.pushedRamId,
+        (pusherCountsByRamId.get(enemy.pushedRamId) ?? 0) + 1,
+      );
+    }
+  }
+
+  // First advance battering rams based solely on how many living trolls push them.
+  const nextRamsById = new Map<string, { ram: Enemy; movedPx: number }>();
   let playerDamage = 0;
   const nextEnemies: Enemy[] = [];
+
   for (const enemy of enemies) {
-    const stepped = stepEnemy(enemy, archerCenterX, deltaTimeSec);
-    if (stepped.state === "dead") {
-      if (stepped.deathElapsedSec < ENEMY_DEATH_DURATION_SEC) {
-        nextEnemies.push(stepped);
+    if (enemy.type !== "battering-ram") continue;
+
+    if (enemy.state === "dead") {
+      const nextDeathElapsed = enemy.deathElapsedSec + deltaTimeSec;
+      if (nextDeathElapsed < ENEMY_DEATH_DURATION_SEC) {
+        nextEnemies.push({ ...enemy, deathElapsedSec: nextDeathElapsed });
       }
       continue;
     }
 
+    const definition = ENEMY_DEFINITIONS[enemy.type];
+    const pusherCount = pusherCountsByRamId.get(enemy.id) ?? 0;
+    const ramSpeedPxPerSec =
+      pusherCount * RAM_CREW_CONFIG.speedPerPusherPxPerSec;
+    const enemyCenterX = getEnemyCenterX(enemy);
+    const horizontalGapPx = enemyCenterX - archerCenterX;
+    const distanceToStopPx =
+      Math.abs(horizontalGapPx) - definition.stopDistancePx;
+
+    if (distanceToStopPx <= 0 || ramSpeedPxPerSec <= 0) {
+      const stoppedRam: Enemy = {
+        ...enemy,
+        state: distanceToStopPx <= 0 ? "attacking" : "running",
+        walkPhase: 0,
+      };
+      nextRamsById.set(enemy.id, { ram: stoppedRam, movedPx: 0 });
+      nextEnemies.push(stoppedRam);
+      continue;
+    }
+
+    const direction = horizontalGapPx > 0 ? -1 : 1;
+    const movedPx = Math.min(distanceToStopPx, ramSpeedPxPerSec * deltaTimeSec);
+    const movedRam: Enemy = {
+      ...enemy,
+      x: enemy.x + direction * movedPx,
+      walkPhase: (enemy.walkPhase + movedPx / definition.strideLengthPx) % 1,
+      state: "running",
+    };
+    nextRamsById.set(enemy.id, { ram: movedRam, movedPx });
+    nextEnemies.push(movedRam);
+  }
+
+  for (const enemy of enemies) {
+    if (enemy.type === "battering-ram") continue;
+
+    if (enemy.state === "dead") {
+      const nextDeathElapsed = enemy.deathElapsedSec + deltaTimeSec;
+      if (nextDeathElapsed < ENEMY_DEATH_DURATION_SEC) {
+        nextEnemies.push({ ...enemy, deathElapsedSec: nextDeathElapsed });
+      }
+      continue;
+    }
+
+    // Keep assigned pusher trolls locked behind their battering ram while it exists.
+    if (enemy.pushedRamId !== undefined) {
+      const ramUpdate = nextRamsById.get(enemy.pushedRamId);
+      if (ramUpdate) {
+        const definition = ENEMY_DEFINITIONS[enemy.type];
+        const slotIndex = enemy.ramPushSlotIndex ?? 0;
+        const slotOffsetPx =
+          RAM_CREW_CONFIG.slotOffsetsPx[slotIndex] ??
+          RAM_CREW_CONFIG.slotOffsetsPx[0]!;
+        const isRamMoving = ramUpdate.movedPx > 0;
+        nextEnemies.push({
+          ...enemy,
+          x: ramUpdate.ram.x + slotOffsetPx,
+          state: isRamMoving ? "running" : "attacking",
+          walkPhase: isRamMoving
+            ? (enemy.walkPhase + ramUpdate.movedPx / definition.strideLengthPx) %
+              1
+            : 0,
+        });
+        continue;
+      }
+
+      // Ram was destroyed — release the troll to charge on foot.
+      const releasedTroll: Enemy = {
+        ...enemy,
+        pushedRamId: undefined,
+        ramPushSlotIndex: undefined,
+      };
+      const stepped = stepEnemy(releasedTroll, archerCenterX, deltaTimeSec);
+      nextEnemies.push(stepped);
+      continue;
+    }
+
+    const stepped = stepEnemy(enemy, archerCenterX, deltaTimeSec);
     if (!stepped.isSwinging || stepped.hasDealtAttackDamage) {
       nextEnemies.push(stepped);
       continue;
@@ -385,12 +557,84 @@ export function calculateArrowDamage(
 }
 
 /**
- * Applies arrow hit events to matching living enemies, returning the surviving
- * enemy list, IDs of defeated enemies, and per-hit damage info for floating text.
+ * Applies burning damage-over-time to any ignited enemies, emitting whole-integer
+ * fire damage ticks and transitioning burned-out structures to `"dead"`.
+ */
+export function stepBurningEnemies(
+  enemies: readonly Enemy[],
+  deltaTimeSec: number,
+): {
+  enemies: Enemy[];
+  burnHits: AppliedArrowHit[];
+  defeatedEnemyIds: string[];
+} {
+  if (deltaTimeSec <= 0) {
+    return { enemies: [...enemies], burnHits: [], defeatedEnemyIds: [] };
+  }
+
+  const burnHits: AppliedArrowHit[] = [];
+  const defeatedEnemyIds: string[] = [];
+  const nextEnemies = enemies.map((enemy) => {
+    if (enemy.state === "dead" || !enemy.isBurning) return enemy;
+
+    const prevRemaining = enemy.burnRemainingSec ?? 0;
+    const effectiveDt = Math.min(deltaTimeSec, prevRemaining);
+    const nextRemaining = Math.max(0, prevRemaining - deltaTimeSec);
+    const nextBuffer =
+      (enemy.burnDamageBuffer ?? 0) +
+      FIRE_ARROW_CONFIG.burnDamagePerSec * effectiveDt;
+    const wholeTickDamage = Math.floor(nextBuffer);
+
+    let nextHp = enemy.hp;
+    let remainingBuffer = nextBuffer;
+    if (wholeTickDamage >= 1) {
+      remainingBuffer -= wholeTickDamage;
+      nextHp = Math.max(0, enemy.hp - wholeTickDamage);
+      burnHits.push({
+        targetId: enemy.id,
+        damage: wholeTickDamage,
+        isCrit: false,
+        isFire: true,
+        x: getEnemyCenterX(enemy),
+        y: enemy.y,
+      });
+    }
+
+    if (nextHp <= 0) {
+      defeatedEnemyIds.push(enemy.id);
+      return {
+        ...enemy,
+        hp: 0,
+        state: "dead" as const,
+        isSwinging: false,
+        isBurning: false,
+        burnRemainingSec: 0,
+        burnDamageBuffer: 0,
+        deathElapsedSec: 0,
+      };
+    }
+
+    return {
+      ...enemy,
+      hp: nextHp,
+      isBurning: nextRemaining > 0,
+      burnRemainingSec: nextRemaining,
+      burnDamageBuffer: nextRemaining > 0 ? remainingBuffer : 0,
+    };
+  });
+
+  return { enemies: nextEnemies, burnHits, defeatedEnemyIds };
+}
+
+/**
+ * Applies arrow hit events to matching living enemies.
+ * Wooden structures are immune to normal arrows (`0` damage, `isImmune: true`),
+ * while fire arrows damage them and have a chance to ignite them.
  */
 export function applyArrowHits(
   enemies: readonly Enemy[],
   hitEvents: readonly ArrowHitEvent[],
+  randomFn: () => number = Math.random,
 ): {
   enemies: Enemy[];
   defeatedEnemyIds: string[];
@@ -427,18 +671,47 @@ export function applyArrowHits(
       continue;
     }
 
+    const definition = ENEMY_DEFINITIONS[enemy.type];
     const spawnX = getEnemyCenterX(enemy);
     let totalDamage = 0;
+    let isBurning = enemy.isBurning ?? false;
+    let burnRemainingSec = enemy.burnRemainingSec ?? 0;
+
     for (const hit of targetHits) {
-      const damage = calculateArrowDamage(hit.impactPower, hit.hitZone);
+      if (definition.isWoodenStructure && !hit.isFireArrow) {
+        appliedHits.push({
+          targetId: enemy.id,
+          damage: 0,
+          isCrit: false,
+          isImmune: true,
+          x: spawnX,
+          y: enemy.y,
+        });
+        continue;
+      }
+
+      const rawDamage = calculateArrowDamage(hit.impactPower, hit.hitZone);
+      const damage = hit.isFireArrow
+        ? Math.round(rawDamage * FIRE_ARROW_CONFIG.impactDamageMultiplier)
+        : rawDamage;
       totalDamage += damage;
       appliedHits.push({
         targetId: enemy.id,
         damage,
         isCrit: hit.hitZone === "head",
+        isFire: hit.isFireArrow,
         x: spawnX,
         y: enemy.y,
       });
+
+      if (
+        definition.isWoodenStructure &&
+        hit.isFireArrow &&
+        randomFn() < FIRE_ARROW_CONFIG.ignitionChance
+      ) {
+        isBurning = true;
+        burnRemainingSec = FIRE_ARROW_CONFIG.burnDurationSec;
+      }
     }
 
     const nextHp = Math.max(0, enemy.hp - totalDamage);
@@ -449,10 +722,17 @@ export function applyArrowHits(
         hp: 0,
         state: "dead",
         isSwinging: false,
+        isBurning: false,
+        burnRemainingSec: 0,
         deathElapsedSec: 0,
       });
     } else {
-      survivingEnemies.push({ ...enemy, hp: nextHp });
+      survivingEnemies.push({
+        ...enemy,
+        hp: nextHp,
+        isBurning,
+        burnRemainingSec,
+      });
     }
   }
 

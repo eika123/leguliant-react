@@ -15,6 +15,7 @@ import caveTrollSvg from "../../../icons/monsters/trolls/cave-troll.svg";
 import mossTrollSvg from "../../../icons/monsters/trolls/moss-troll.svg";
 import forestSpiderSvg from "../../../icons/monsters/spiders/forest-spider.svg";
 import venomSpiderSvg from "../../../icons/monsters/spiders/venom-spider.svg";
+import batteringRamSvg from "../../../icons/monsters/siege/battering-ram.svg";
 import type { Point } from "../math";
 import type { BuffType } from "../state/buffs";
 import {
@@ -25,6 +26,7 @@ import {
   type GameWorldState,
 } from "../state/combat-simulation";
 import type { EnemyType } from "../state/enemies";
+import type { LevelConfig } from "../state/levels";
 import type { ChargePhase } from "../state/movement";
 import {
   BOW_CONFIGS,
@@ -41,6 +43,7 @@ import {
   drawBloodParticles,
   drawDamageNumbers,
   drawEnemies,
+  drawFortressWallAndRoad,
   drawGround,
   drawGroundBuffs,
 } from "./scene-renderer";
@@ -48,6 +51,7 @@ import "./game-canvas.css";
 
 interface GameCanvasProps {
   worldRef: RefObject<GameWorldState>;
+  level: LevelConfig;
   power: number;
   phase: ChargePhase;
   bowId?: BowId;
@@ -107,6 +111,7 @@ function getCanvasMousePosition(
  */
 export function GameCanvas({
   worldRef,
+  level,
   power,
   phase,
   bowId = "elven-longbow",
@@ -118,12 +123,13 @@ export function GameCanvas({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const spritesRef = useRef<SpriteAssets | null>(null);
   const latestRenderPropsRef = useRef({
+    level,
     power,
     phase,
     bowId,
     showHitboxes,
   });
-  latestRenderPropsRef.current = { power, phase, bowId, showHitboxes };
+  latestRenderPropsRef.current = { level, power, phase, bowId, showHitboxes };
 
   useEffect(() => {
     const onMouseMove = (event: MouseEvent) => {
@@ -159,6 +165,7 @@ export function GameCanvas({
         "moss-troll": loadImage(mossTrollSvg),
         "forest-spider": loadImage(forestSpiderSvg),
         "venom-spider": loadImage(venomSpiderSvg),
+        "battering-ram": loadImage(batteringRamSvg),
       },
     };
   }, []);
@@ -182,6 +189,7 @@ export function GameCanvas({
       const world = worldRef.current;
       const sprites = spritesRef.current;
       const {
+        level: currentLevel,
         power: currentPower,
         phase: currentPhase,
         bowId: currentBowId,
@@ -189,6 +197,16 @@ export function GameCanvas({
       } = latestRenderPropsRef.current;
 
       drawGround(ctx, width, height, world.groundY);
+      if (currentLevel.isWallLevel) {
+        drawFortressWallAndRoad(
+          ctx,
+          width,
+          world.groundY,
+          currentLevel.wallWidthPx,
+          currentLevel.wallHeightPx,
+          currentLevel.gateDangerBufferPx,
+        );
+      }
       drawGroundBuffs(
         ctx,
         world.groundBuffs,
@@ -198,6 +216,27 @@ export function GameCanvas({
       );
 
       if (sprites) {
+        for (const ally of world.allies) {
+          renderArcher({
+            ctx,
+            bodyImg: sprites.archer,
+            cloakImg: sprites.cloak,
+            hairImg: sprites.hair,
+            quiverImg: sprites.quiver,
+            bowImg: sprites.bows[currentBowId],
+            arrowImg: sprites.arrow,
+            x: ally.x,
+            y: ally.y,
+            aimAngle: ally.aimAngleRad,
+            power: ally.power,
+            isCharging: ally.isCharging,
+            bodyFilter: ally.bodyFilter,
+            hairFilter: ally.hairFilter,
+            cloakFilter: ally.cloakFilter,
+            bow: BOW_CONFIGS[currentBowId],
+          });
+        }
+
         const meleeProgress =
           world.meleeAttack.durationSec > 0
             ? world.meleeAttack.elapsedSec / world.meleeAttack.durationSec
@@ -236,6 +275,7 @@ export function GameCanvas({
         sprites?.enemies,
         world.groundY,
         shouldShowHitboxes,
+        world.elapsedTimeSec,
       );
 
       const torsoScaleX =

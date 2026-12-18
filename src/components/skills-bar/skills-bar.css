@@ -1,0 +1,104 @@
+.skills-bar {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  padding: 6px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid #334155;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+  z-index: 20;
+}
+
+.skill-slot {
+  position: relative;
+  width: 52px;
+  height: 52px;
+  padding: 0;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 2px solid #64748b;
+  background: #0f172a;
+  cursor: pointer;
+  transition:
+    transform 100ms ease,
+    border-color 140ms ease,
+    box-shadow 140ms ease;
+}
+
+.skill-slot:hover:not(:disabled) {
+  border-color: #facc15;
+  transform: translateY(-1px);
+}
+
+.skill-slot:disabled {
+  cursor: default;
+}
+
+.skill-slot--active {
+  border-color: #f97316;
+  box-shadow:
+    0 0 12px rgba(249, 115, 22, 0.75),
+    0 0 4px rgba(250, 204, 21, 0.9);
+}
+
+.skill-icon {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.skill-cooldown-sweep {
+  position: absolute;
+  inset: 0;
+  background: conic-gradient(
+    rgba(2, 6, 23, 0.72) var(--skill-elapsed-deg, 0deg),
+    transparent var(--skill-elapsed-deg, 0deg)
+  );
+  pointer-events: none;
+}
+
+.skill-hotkey {
+  position: absolute;
+  top: 2px;
+  left: 4px;
+  font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+  font-size: 11px;
+  font-weight: 800;
+  color: #f8fafc;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95);
+  pointer-events: none;
+}
+
+.skill-charges {
+  position: absolute;
+  bottom: 2px;
+  right: 4px;
+  font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+  font-size: 12px;
+  font-weight: 800;
+  color: #fde047;
+  text-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.98),
+    0 0 4px rgba(0, 0, 0, 0.9);
+  pointer-events: none;
+}
+
+.skill-cooldown-text {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+  font-size: 15px;
+  font-weight: 800;
+  color: #f8fafc;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.98);
+  pointer-events: none;
+}

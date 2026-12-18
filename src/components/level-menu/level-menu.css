@@ -1,0 +1,105 @@
+.level-menu {
+  width: 960px;
+  max-width: 94vw;
+  padding: 2.5rem;
+  border-radius: 16px;
+  background: linear-gradient(160deg, #0f172a 0%, #172536 55%, #1d2b1f 100%);
+  border: 2px solid #334155;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+  color: #f8fafc;
+  font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+}
+
+.level-menu-header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 0.5rem;
+  margin-bottom: 2rem;
+}
+
+.level-menu-title {
+  margin: 0;
+  font-size: 2.5rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #facc15;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.7);
+}
+
+.level-menu-subtitle {
+  margin: 0;
+  font-size: 1rem;
+  color: #cbd5e1;
+}
+
+.level-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 1.5rem;
+}
+
+.level-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 1.5rem;
+  border-radius: 12px;
+  border: 2px solid #334155;
+  background: rgba(15, 23, 42, 0.78);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    transform 140ms ease,
+    border-color 140ms ease,
+    box-shadow 140ms ease;
+}
+
+.level-card:hover {
+  transform: translateY(-3px);
+  border-color: #facc15;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+}
+
+.level-card-badge {
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #38bdf8;
+}
+
+.level-card-title {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 800;
+  color: #f8fafc;
+}
+
+.level-card-description {
+  margin: 0;
+  font-size: 0.95rem;
+  line-height: 1.45;
+  color: #cbd5e1;
+  flex: 1;
+}
+
+.level-card-cta {
+  margin-top: 0.5rem;
+  padding: 0.5rem 1rem;
+  border-radius: 8px;
+  background: #2e7d32;
+  color: #f8fafc;
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+
+.level-menu-controls {
+  margin-top: 1.75rem;
+  text-align: center;
+  font-size: 0.85rem;
+  color: #94a3b8;
+}

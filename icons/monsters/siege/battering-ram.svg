@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 140" width="220" height="140">
+  <!-- Back Wheels -->
+  <circle cx="62" cy="116" r="18" fill="#3f2e21" stroke="#1e150e" stroke-width="3" />
+  <circle cx="164" cy="116" r="18" fill="#3f2e21" stroke="#1e150e" stroke-width="3" />
+
+  <!-- Suspended Iron-Capped Battering Log (facing left) -->
+  <rect x="26" y="70" width="166" height="24" rx="8" fill="#5c3a21" stroke="#23140b" stroke-width="2.8" />
+  <line x1="48" y1="77" x2="184" y2="77" stroke="#78350f" stroke-width="2" opacity="0.7" />
+  <line x1="48" y1="86" x2="184" y2="86" stroke="#3b2214" stroke-width="2" opacity="0.7" />
+  <!-- Iron Ram Head (front/left) -->
+  <path
+    d="M36 66 L10 73 L4 82 L10 91 L36 98 Z"
+    fill="#64748b"
+    stroke="#1e293b"
+    stroke-width="2.8"
+    stroke-linejoin="round"
+  />
+  <path d="M24 72 L12 77 L24 80 Z" fill="#cbd5e1" opacity="0.75" />
+  <!-- Iron Chains suspending the log -->
+  <line x1="76" y1="42" x2="76" y2="72" stroke="#475569" stroke-width="3.5" stroke-dasharray="4 2" />
+  <line x1="146" y1="42" x2="146" y2="72" stroke="#475569" stroke-width="3.5" stroke-dasharray="4 2" />
+  <!-- Iron Bands on Log -->
+  <rect x="70" y="69" width="10" height="26" fill="#475569" stroke="#1e293b" stroke-width="1.8" />
+  <rect x="140" y="69" width="10" height="26" fill="#475569" stroke="#1e293b" stroke-width="1.8" />
+
+  <!-- Timber A-Frame Support Posts -->
+  <path d="M56 106 L74 36 L86 36 L68 106 Z" fill="#4a2e1b" stroke="#23140b" stroke-width="2.2" />
+  <path d="M158 106 L140 36 L152 36 L170 106 Z" fill="#4a2e1b" stroke="#23140b" stroke-width="2.2" />
+  <!-- Lower Chassis Beam -->
+  <rect x="44" y="100" width="142" height="14" rx="4" fill="#4a2e1b" stroke="#23140b" stroke-width="2.5" />
+
+  <!-- Sloped Siege Roof Canopy -->
+  <path
+    d="M38 48 L72 16 L158 16 L192 48 Z"
+    fill="#3b2214"
+    stroke="#1e150e"
+    stroke-width="3"
+    stroke-linejoin="round"
+  />
+  <!-- Iron Roof Ribbing -->
+  <line x1="76" y1="17" x2="62" y2="47" stroke="#64748b" stroke-width="3.5" />
+  <line x1="115" y1="17" x2="115" y2="47" stroke="#64748b" stroke-width="3.5" />
+  <line x1="154" y1="17" x2="168" y2="47" stroke="#64748b" stroke-width="3.5" />
+  <line x1="42" y1="45" x2="188" y2="45" stroke="#475569" stroke-width="4" stroke-linecap="round" />
+
+  <!-- Front Iron-Rimmed Spoked Wheels -->
+  <g stroke="#1e293b" stroke-width="2.4">
+    <circle cx="72" cy="118" r="18" fill="#5c3a21" stroke="#334155" stroke-width="4" />
+    <line x1="72" y1="102" x2="72" y2="134" stroke="#23140b" stroke-width="2.5" />
+    <line x1="56" y1="118" x2="88" y2="118" stroke="#23140b" stroke-width="2.5" />
+    <circle cx="72" cy="118" r="4.5" fill="#94a3b8" />
+
+    <circle cx="154" cy="118" r="18" fill="#5c3a21" stroke="#334155" stroke-width="4" />
+    <line x1="154" y1="102" x2="154" y2="134" stroke="#23140b" stroke-width="2.5" />
+    <line x1="138" y1="118" x2="170" y2="118" stroke="#23140b" stroke-width="2.5" />
+    <circle cx="154" cy="118" r="4.5" fill="#94a3b8" />
+  </g>
+</svg>

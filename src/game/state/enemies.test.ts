@@ -3,6 +3,8 @@ import {
   ARROW_DAMAGE_CONFIG,
   ENEMY_DEATH_DURATION_SEC,
   ENEMY_DEFINITIONS,
+  FIRE_ARROW_CONFIG,
+  RAM_CREW_CONFIG,
   applyArrowHits,
   applyMeleeHits,
   calculateArrowDamage,
@@ -10,6 +12,8 @@ import {
   createInitialEnemies,
   getEnemyCenterX,
   getEnemyHitboxes,
+  getRamPusherCount,
+  stepBurningEnemies,
   stepEnemies,
   stepEnemy,
 } from "./enemies";
@@ -93,9 +97,27 @@ describe("enemies state logic", () => {
     const result = applyArrowHits(
       [orc, troll],
       [
-        { arrowId: 1, targetId: "orc-1", hitZone: "head", impactPower: 1 },
-        { arrowId: 2, targetId: "troll-1", hitZone: "body", impactPower: 1 },
-        { arrowId: 3, targetId: "missing", hitZone: "body", impactPower: 1 },
+        {
+          arrowId: 1,
+          targetId: "orc-1",
+          hitZone: "head",
+          impactPower: 1,
+          isFireArrow: false,
+        },
+        {
+          arrowId: 2,
+          targetId: "troll-1",
+          hitZone: "body",
+          impactPower: 1,
+          isFireArrow: false,
+        },
+        {
+          arrowId: 3,
+          targetId: "missing",
+          hitZone: "body",
+          impactPower: 1,
+          isFireArrow: false,
+        },
       ],
     );
 
@@ -123,6 +145,7 @@ describe("enemies state logic", () => {
         targetId: "orc-1",
         damage: 120,
         isCrit: true,
+        isFire: false,
         x: getEnemyCenterX(orc),
         y: orc.y,
       },
@@ -130,6 +153,7 @@ describe("enemies state logic", () => {
         targetId: "troll-1",
         damage: 60,
         isCrit: false,
+        isFire: false,
         x: getEnemyCenterX(troll),
         y: troll.y,
       },
@@ -181,5 +205,93 @@ describe("enemies state logic", () => {
     // No duplicate damage during the same swing
     const followUp = stepEnemies(hitStep.enemies, archerCenterX, 0.05);
     expect(followUp.playerDamage).toBe(0);
+  });
+
+  test("battering ram only advances when pushed by living trolls and releases pushers if destroyed", () => {
+    const ram = createEnemy("ram-1", "battering-ram", 800, 576);
+    const unpushed = stepEnemies([ram], 250, 1);
+    expect(unpushed.enemies[0]!.x).toBe(800);
+    expect(getRamPusherCount([ram], ram.id)).toBe(0);
+
+    const pusher1 = {
+      ...createEnemy("troll-1", "cave-troll", 952, 576),
+      pushedRamId: ram.id,
+      ramPushSlotIndex: 0,
+    };
+    const pusher2 = {
+      ...createEnemy("troll-2", "cave-troll", 1006, 576),
+      pushedRamId: ram.id,
+      ramPushSlotIndex: 1,
+    };
+
+    const onePusherStep = stepEnemies([pusher1, ram], 250, 1);
+    const ramAfterOne = onePusherStep.enemies.find((e) => e.id === ram.id)!;
+    expect(ramAfterOne.x).toBeCloseTo(
+      800 - RAM_CREW_CONFIG.speedPerPusherPxPerSec,
+      5,
+    );
+
+    const twoPusherStep = stepEnemies([pusher1, pusher2, ram], 250, 1);
+    const ramAfterTwo = twoPusherStep.enemies.find((e) => e.id === ram.id)!;
+    const troll1After = twoPusherStep.enemies.find((e) => e.id === pusher1.id)!;
+    expect(ramAfterTwo.x).toBeCloseTo(
+      800 - RAM_CREW_CONFIG.speedPerPusherPxPerSec * 2,
+      5,
+    );
+    expect(troll1After.x).toBeCloseTo(
+      ramAfterTwo.x + RAM_CREW_CONFIG.slotOffsetsPx[0]!,
+      5,
+    );
+
+    // If the ram is destroyed, surviving trolls release and charge on foot
+    const deadRam = { ...ram, hp: 0, state: "dead" as const };
+    const afterRamDeath = stepEnemies([pusher1, deadRam], 250, 0.5);
+    const releasedTroll = afterRamDeath.enemies.find(
+      (e) => e.id === pusher1.id,
+    )!;
+    expect(releasedTroll.pushedRamId).toBeUndefined();
+    expect(releasedTroll.x).toBeLessThan(pusher1.x);
+  });
+
+  test("battering ram is immune to normal arrows and catches fire from fire arrows", () => {
+    const ram = createEnemy("ram-1", "battering-ram", 800, 576);
+
+    const normalHit = applyArrowHits([ram], [
+      {
+        arrowId: 1,
+        targetId: "ram-1",
+        hitZone: "body",
+        impactPower: 1,
+        isFireArrow: false,
+      },
+    ]);
+    expect(normalHit.enemies[0]!.hp).toBe(ram.maxHp);
+    expect(normalHit.enemies[0]!.isBurning).toBeFalsy();
+    expect(normalHit.appliedHits[0]!.isImmune).toBe(true);
+
+    // Force ignition roll to succeed (0 < ignitionChance)
+    const fireHit = applyArrowHits(
+      [ram],
+      [
+        {
+          arrowId: 2,
+          targetId: "ram-1",
+          hitZone: "body",
+          impactPower: 1,
+          isFireArrow: true,
+        },
+      ],
+      () => 0,
+    );
+    const burningRam = fireHit.enemies[0]!;
+    expect(burningRam.hp).toBeLessThan(ram.maxHp);
+    expect(burningRam.isBurning).toBe(true);
+    expect(burningRam.burnRemainingSec).toBe(FIRE_ARROW_CONFIG.burnDurationSec);
+
+    const burnStep = stepBurningEnemies([burningRam], 1);
+    expect(burnStep.enemies[0]!.hp).toBe(
+      burningRam.hp - FIRE_ARROW_CONFIG.burnDamagePerSec,
+    );
+    expect(burnStep.burnHits[0]!.isFire).toBe(true);
   });
 });

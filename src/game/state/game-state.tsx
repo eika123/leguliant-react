@@ -3,6 +3,7 @@ import "../../index.css";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Bar from "../../components/bar/bar";
 import BuffBar from "../../components/buff-bar/buff-bar";
+import SkillsBar from "../../components/skills-bar/skills-bar";
 import {
   BOW_CONFIGS,
   DEFAULT_AIM_ANGLE_RAD,
@@ -53,10 +54,30 @@ import {
   applyArrowHits,
   applyMeleeHits,
   createEnemy,
-  createInitialEnemies,
   getEnemyHitboxes,
+  stepBurningEnemies,
   stepEnemies,
 } from "./enemies";
+import {
+  SKILL_DEFINITIONS,
+  consumeSkillCharge,
+  createInitialSkillStates,
+  stepSkills,
+  tryActivateSkill,
+  type SkillId,
+  type SkillState,
+} from "./skills";
+import {
+  LEVEL_CONFIGS,
+  createInitialAllies,
+  createLevelEnemies,
+  getArcherFloorY,
+  getArcherHorizontalBounds,
+  hasBatteringRamBreachedWall,
+  isBatteringRamDestroyed,
+  stepAllyArchers,
+  type LevelId,
+} from "./levels";
 import {
   MISSION_CONFIG,
   createInitialMissionState,
@@ -79,6 +100,8 @@ import {
 interface GameStateProps {
   width: number;
   height: number;
+  levelId?: LevelId;
+  onExitToMenu?: () => void;
   bowId?: BowId;
   chargeDurationMs?: number;
   showHitboxes?: boolean;
@@ -102,16 +125,21 @@ function buildSortedArrowTargets(
 function GameState({
   width,
   height,
+  levelId = "field-skirmish",
+  onExitToMenu,
   bowId = "elven-longbow",
   chargeDurationMs = DEFAULT_CHARGE_DURATION_MS,
   showHitboxes = false,
 }: GameStateProps) {
+  const level = LEVEL_CONFIGS[levelId];
   const groundY = getGroundY(height);
-  const archerY = getArcherPositionY(groundY, ELF_ARCHER_RIG.height);
+  const archerFloorY = getArcherFloorY(level, groundY);
+  const archerY = getArcherPositionY(archerFloorY, ELF_ARCHER_RIG.height);
+  const initialBuffs = level.hasGroundBuffs ? [...INITIAL_GROUND_BUFFS] : [];
 
-  const [groundBuffs, setGroundBuffs] = useState<GroundBuff[]>(() => [
-    ...INITIAL_GROUND_BUFFS,
-  ]);
+  const [groundBuffs, setGroundBuffs] = useState<GroundBuff[]>(
+    () => initialBuffs,
+  );
   const [activeBuffs, setActiveBuffs] = useState<ActiveBuff[]>([]);
   const [archerHp, setArcherHp] = useState<number>(PLAYER_HEALTH_CONFIG.maxHp);
   const [missionSecondsLeft, setMissionSecondsLeft] = useState<number>(
@@ -119,6 +147,9 @@ function GameState({
   );
   const [enemiesDefeated, setEnemiesDefeated] = useState<number>(0);
   const [missionStatus, setMissionStatus] = useState<MissionStatus>("active");
+  const [skills, setSkills] = useState<Record<SkillId, SkillState>>(() =>
+    createInitialSkillStates(),
+  );
   const isMissionOver = missionStatus !== "active";
 
   const isCharging = useKeyHold(GAME_CONTROLS.chargeKey);
@@ -137,19 +168,20 @@ function GameState({
 
   // Mutable simulation state updated at 60fps without triggering React re-renders.
   const worldRef = useRef<GameWorldState>({
-    archerX: INITIAL_ARCHER_X_PX,
+    archerX: level.initialArcherX,
     archerY,
     moveDirection,
     walkPhase: 0,
-    aimAngleRad: DEFAULT_AIM_ANGLE_RAD,
+    aimAngleRad: level.isWallLevel ? 0.25 : DEFAULT_AIM_ANGLE_RAD,
     groundY,
-    enemies: createInitialEnemies(width, groundY),
+    enemies: createLevelEnemies(level, width, groundY),
+    allies: createInitialAllies(level, groundY),
     arrows: [],
     damageNumbers: [],
     bloodParticles: [],
     meleeAttack: createInitialMeleeAttackState(),
     archerDeathElapsedSec: 0,
-    groundBuffs: [...INITIAL_GROUND_BUFFS],
+    groundBuffs: initialBuffs,
     elapsedTimeSec: 0,
   });
 
@@ -161,11 +193,13 @@ function GameState({
   const activeBuffsRef = useRef<ActiveBuff[]>(activeBuffs);
   const archerHpRef = useRef<number>(archerHp);
   const missionRef = useRef<MissionState>(createInitialMissionState());
+  const skillsRef = useRef<Record<SkillId, SkillState>>(skills);
   const regenHealBufferRef = useRef<number>(0);
   const moveDirectionRef = useRef(moveDirection);
 
   activeBuffsRef.current = activeBuffs;
   archerHpRef.current = archerHp;
+  skillsRef.current = skills;
   moveDirectionRef.current = moveDirection;
   worldRef.current.groundY = groundY;
   worldRef.current.archerY = archerY;
@@ -176,37 +210,52 @@ function GameState({
     aimTargetRef.current = target;
   }, []);
 
+  const handleActivateSkill = useCallback((skillId: SkillId) => {
+    if (missionRef.current.status !== "active") return;
+    const prev = skillsRef.current[skillId];
+    const next = tryActivateSkill(prev);
+    if (next === prev) return;
+    const updated = { ...skillsRef.current, [skillId]: next };
+    skillsRef.current = updated;
+    setSkills(updated);
+  }, []);
+
   const restartGame = useCallback(() => {
+    const resetBuffs = level.hasGroundBuffs ? [...INITIAL_GROUND_BUFFS] : [];
+    const resetSkills = createInitialSkillStates();
     worldRef.current = {
-      archerX: INITIAL_ARCHER_X_PX,
+      archerX: level.initialArcherX,
       archerY,
       moveDirection: 0,
       walkPhase: 0,
-      aimAngleRad: DEFAULT_AIM_ANGLE_RAD,
+      aimAngleRad: level.isWallLevel ? 0.25 : DEFAULT_AIM_ANGLE_RAD,
       groundY,
-      enemies: createInitialEnemies(width, groundY),
+      enemies: createLevelEnemies(level, width, groundY),
+      allies: createInitialAllies(level, groundY),
       arrows: [],
       damageNumbers: [],
       bloodParticles: [],
       meleeAttack: createInitialMeleeAttackState(),
       archerDeathElapsedSec: 0,
-      groundBuffs: [...INITIAL_GROUND_BUFFS],
+      groundBuffs: resetBuffs,
       elapsedTimeSec: 0,
     };
     activeBuffsRef.current = [];
     archerHpRef.current = PLAYER_HEALTH_CONFIG.maxHp;
     missionRef.current = createInitialMissionState();
+    skillsRef.current = resetSkills;
     regenHealBufferRef.current = 0;
     chargePowerRef.current = 0;
-    setGroundBuffs([...INITIAL_GROUND_BUFFS]);
+    setGroundBuffs(resetBuffs);
     setActiveBuffs([]);
+    setSkills(resetSkills);
     setArcherHp(PLAYER_HEALTH_CONFIG.maxHp);
     setMissionSecondsLeft(MISSION_CONFIG.durationSec);
     setEnemiesDefeated(0);
     setMissionStatus("active");
-  }, [archerY, groundY, width]);
+  }, [archerY, groundY, level, width]);
 
-  // Trigger twin-blade melee stab on KeyF press, or restart on KeyR when the mission ends.
+  // Trigger twin-blade melee stab (KeyF), Fire Arrows skill (Digit1), or restart (KeyR).
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.repeat) return;
@@ -217,20 +266,23 @@ function GameState({
         restartGame();
         return;
       }
-      if (
-        event.code !== GAME_CONTROLS.meleeKey ||
-        missionRef.current.status !== "active"
-      ) {
+      if (missionRef.current.status !== "active") {
         return;
       }
-      worldRef.current.meleeAttack = tryStartMeleeAttack(
-        worldRef.current.meleeAttack,
-      );
+      if (event.code === SKILL_DEFINITIONS["fire-arrows"].keyCode) {
+        handleActivateSkill("fire-arrows");
+        return;
+      }
+      if (event.code === GAME_CONTROLS.meleeKey) {
+        worldRef.current.meleeAttack = tryStartMeleeAttack(
+          worldRef.current.meleeAttack,
+        );
+      }
     };
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [restartGame]);
+  }, [restartGame, handleActivateSkill]);
 
   // Spawn an arrow when the player releases a charged draw.
   useEffect(() => {
@@ -249,6 +301,18 @@ function GameState({
         ? calculateAimAngle(frontShoulder, aimTargetRef.current)
         : DEFAULT_AIM_ANGLE_RAD;
 
+      const fireChargeResult = consumeSkillCharge(
+        skillsRef.current["fire-arrows"],
+      );
+      if (fireChargeResult.didConsume) {
+        const updatedSkills = {
+          ...skillsRef.current,
+          "fire-arrows": fireChargeResult.state,
+        };
+        skillsRef.current = updatedSkills;
+        setSkills(updatedSkills);
+      }
+
       const arrowId = nextArrowIdRef.current++;
       world.arrows = [
         ...world.arrows,
@@ -260,6 +324,7 @@ function GameState({
           chargePowerRef.current,
           BOW_CONFIGS[bowId],
           torsoScaleX,
+          fireChargeResult.didConsume,
         ),
       ];
       chargePowerRef.current = 0;
@@ -352,11 +417,18 @@ function GameState({
 
       const currentMoveDirection = moveDirectionRef.current;
       const previousArcherX = world.archerX;
+      const horizontalBounds = getArcherHorizontalBounds(
+        level,
+        width,
+        ELF_ARCHER_RIG.width,
+      );
       world.archerX = stepArcherX(
         world.archerX,
         currentMoveDirection,
         deltaTimeSec,
         width,
+        horizontalBounds.minX,
+        horizontalBounds.maxX,
       );
       const movedDistancePx = Math.abs(world.archerX - previousArcherX);
       world.walkPhase = advanceWalkPhase(
@@ -421,13 +493,40 @@ function GameState({
         world.archerX,
         ELF_ARCHER_RIG.width,
       );
+      const enemyTargetX = level.isWallLevel
+        ? level.wallWidthPx
+        : archerCenterX;
       const { enemies: movedEnemies, playerDamage } = stepEnemies(
         world.enemies,
-        archerCenterX,
+        enemyTargetX,
         deltaTimeSec,
       );
 
-      if (playerDamage > 0) {
+      // Step fellow elven archers on the wall and spawn their arrows
+      if (world.allies.length > 0) {
+        const { allies: nextAllies, firedShots } = stepAllyArchers(
+          world.allies,
+          movedEnemies,
+          deltaTimeSec,
+        );
+        world.allies = nextAllies;
+        if (firedShots.length > 0) {
+          const allyArrows = firedShots.map((shot) =>
+            createArrow(
+              nextArrowIdRef.current++,
+              shot.x,
+              shot.y,
+              shot.aimAngleRad,
+              shot.power,
+              BOW_CONFIGS[bowId],
+              1,
+            ),
+          );
+          world.arrows = [...world.arrows, ...allyArrows];
+        }
+      }
+
+      if (!level.isWallLevel && playerDamage > 0) {
         const nextArcherHp = Math.max(0, archerHpRef.current - playerDamage);
         archerHpRef.current = nextArcherHp;
         setArcherHp(nextArcherHp);
@@ -500,10 +599,16 @@ function GameState({
         appliedHits: arrowAppliedHits,
       } = applyArrowHits(movedEnemies, hitEvents);
 
+      const {
+        enemies: burnedEnemies,
+        burnHits,
+        defeatedEnemyIds: burnDefeatedIds,
+      } = stepBurningEnemies(arrowHitEnemies, deltaTimeSec);
+
       let nextMeleeAttack = stepMeleeAttack(world.meleeAttack, deltaTimeSec);
-      let finalEnemies = arrowHitEnemies;
-      const allAppliedHits = [...arrowAppliedHits];
-      let newlyDefeatedCount = arrowDefeatedIds.length;
+      let finalEnemies = burnedEnemies;
+      const allAppliedHits = [...arrowAppliedHits, ...burnHits];
+      let newlyDefeatedCount = arrowDefeatedIds.length + burnDefeatedIds.length;
 
       if (
         nextMeleeAttack.isActive &&
@@ -551,6 +656,16 @@ function GameState({
       world.meleeAttack = nextMeleeAttack;
       world.enemies = finalEnemies;
 
+      if (level.isWallLevel) {
+        if (hasBatteringRamBreachedWall(finalEnemies, level)) {
+          missionRef.current = { ...missionRef.current, status: "defeated" };
+          setMissionStatus("defeated");
+        } else if (isBatteringRamDestroyed(finalEnemies, level)) {
+          missionRef.current = { ...missionRef.current, status: "victory" };
+          setMissionStatus("victory");
+        }
+      }
+
       const steppedNumbers = stepDamageNumbers(
         world.damageNumbers,
         deltaTimeSec,
@@ -562,6 +677,10 @@ function GameState({
           hit.x,
           hit.y,
           hit.isCrit,
+          undefined,
+          false,
+          false,
+          { isFire: hit.isFire, isImmune: hit.isImmune },
         ),
       );
       spawnedNumbers.push(...pendingCombatTexts);
@@ -585,7 +704,27 @@ function GameState({
 
     animationFrameId = requestAnimationFrame(stepFrame);
     return () => cancelAnimationFrame(animationFrameId);
-  }, [width]);
+  }, [width, level, bowId]);
+
+  const hasSkillCooldown = skills["fire-arrows"].cooldownRemainingSec > 0;
+  useEffect(() => {
+    if (!hasSkillCooldown) return;
+
+    let lastTickMs = Date.now();
+    const intervalId = setInterval(() => {
+      const nowMs = Date.now();
+      const deltaTimeSec = (nowMs - lastTickMs) / MS_PER_SECOND;
+      lastTickMs = nowMs;
+
+      setSkills((prevSkills) => {
+        const nextSkills = stepSkills(prevSkills, deltaTimeSec);
+        skillsRef.current = nextSkills;
+        return nextSkills;
+      });
+    }, BUFF_TICK_INTERVAL_MS);
+
+    return () => clearInterval(intervalId);
+  }, [hasSkillCooldown]);
 
   const hasActiveBuffs = activeBuffs.length > 0;
   useEffect(() => {
@@ -666,7 +805,9 @@ function GameState({
               textShadow: "0 2px 4px rgba(0, 0, 0, 0.9)",
             }}
           >
-            {formatMissionClock(missionSecondsLeft)}
+            {level.isWallLevel
+              ? "Stop the Battering Ram!"
+              : formatMissionClock(missionSecondsLeft)}
           </span>
           <span
             style={{
@@ -677,10 +818,34 @@ function GameState({
               textShadow: "0 1px 2px rgba(0, 0, 0, 0.9)",
             }}
           >
-            Defeated: {enemiesDefeated}
+            {level.title} · Defeated: {enemiesDefeated}
           </span>
         </div>
+        {onExitToMenu && (
+          <button
+            type="button"
+            onClick={onExitToMenu}
+            style={{
+              position: "absolute",
+              bottom: 12,
+              left: 12,
+              zIndex: 25,
+              padding: "6px 12px",
+              borderRadius: 6,
+              border: "1px solid #475569",
+              background: "rgba(15, 23, 42, 0.85)",
+              color: "#e2e8f0",
+              fontFamily: "ui-sans-serif, system-ui, -apple-system, sans-serif",
+              fontSize: 13,
+              fontWeight: 700,
+              cursor: "pointer",
+            }}
+          >
+            ← Levels
+          </button>
+        )}
         <BuffBar activeBuffs={activeBuffs} />
+        <SkillsBar skills={skills} onActivateSkill={handleActivateSkill} />
         {isMissionOver && (
           <div
             style={{
@@ -703,8 +868,12 @@ function GameState({
           >
             <span>
               {missionStatus === "victory"
-                ? `Victory! Survived ${formatMissionClock(MISSION_CONFIG.durationSec)}`
-                : "Defeated"}
+                ? level.isWallLevel
+                  ? "Victory! The Gate Holds!"
+                  : `Victory! Survived ${formatMissionClock(MISSION_CONFIG.durationSec)}`
+                : level.isWallLevel
+                  ? "Gate Breached!"
+                  : "Defeated"}
             </span>
             <span style={{ fontSize: 18, color: "#e2e8f0", fontWeight: 700 }}>
               Enemies Defeated: {enemiesDefeated} — Press R to{" "}
@@ -714,6 +883,7 @@ function GameState({
         )}
         <GameCanvas
           worldRef={worldRef}
+          level={level}
           power={power}
           phase={phase}
           bowId={bowId}
@@ -731,6 +901,8 @@ function GameState({
 export function Game({
   width,
   height,
+  levelId,
+  onExitToMenu,
   bowId,
   chargeDurationMs,
   showHitboxes,
@@ -739,6 +911,8 @@ export function Game({
     <GameState
       width={width}
       height={height}
+      levelId={levelId}
+      onExitToMenu={onExitToMenu}
       bowId={bowId}
       chargeDurationMs={chargeDurationMs}
       showHitboxes={showHitboxes}
