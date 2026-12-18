@@ -112,6 +112,93 @@ function getMousePos(
   };
 }
 
+interface RenderElfParams {
+  ctx: CanvasRenderingContext2D;
+  archerImg: HTMLImageElement;
+  bowImg: HTMLImageElement;
+  arrowImg: HTMLImageElement;
+  archerX: number;
+  archerY: number;
+  bowPivotX: number;
+  bowPivotY: number;
+  aimAngle: number;
+  power: number;
+  isCharging: boolean;
+}
+
+function renderElf({
+  ctx,
+  archerImg,
+  bowImg,
+  arrowImg,
+  archerX,
+  archerY,
+  bowPivotX,
+  bowPivotY,
+  aimAngle,
+  power,
+  isCharging,
+}: RenderElfParams) {
+  const drawPower = isCharging ? power : 0;
+  const drawPullback = drawPower * 14;
+
+  // 1. Elf body
+  if (archerImg.complete && archerImg.naturalWidth > 0) {
+    ctx.drawImage(archerImg, archerX, archerY, ARCHER_W, ARCHER_H);
+  }
+
+  // Shoulder anchors in canvas space (matching 140x200 elf-archer.svg)
+  const backShoulderX = archerX + ARCHER_W * (50 / 140);
+  const backShoulderY = archerY + ARCHER_H * (70 / 200);
+  const frontShoulderX = archerX + ARCHER_W * (66 / 140);
+  const frontShoulderY = archerY + ARCHER_H * (68 / 200);
+
+  // Nock point where the drawing hand meets the arrow tail
+  const nockLocalX = BOW_ARROW_TIP_OFFSET - ARROW_W + 6 - drawPullback;
+  const nockX = bowPivotX + Math.cos(aimAngle) * nockLocalX;
+  const nockY = bowPivotY + Math.sin(aimAngle) * nockLocalX;
+  const elbowX = (backShoulderX + nockX) / 2 - 8 - drawPower * 6;
+  const elbowY = (backShoulderY + nockY) / 2 + 8;
+
+  ctx.save();
+  ctx.strokeStyle = "#94a3b8";
+  ctx.lineWidth = 6;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+
+  // 2. Back arm (drawing the bowstring)
+  ctx.beginPath();
+  ctx.moveTo(backShoulderX, backShoulderY);
+  ctx.lineTo(elbowX, elbowY);
+  ctx.lineTo(nockX, nockY);
+  ctx.stroke();
+
+  // 3. Front arm (holding the bow)
+  ctx.beginPath();
+  ctx.moveTo(frontShoulderX, frontShoulderY);
+  ctx.lineTo(bowPivotX, bowPivotY);
+  ctx.stroke();
+  ctx.restore();
+
+  // 4. Bow and nocked arrow rotated around the elf's front hand
+  ctx.save();
+  ctx.translate(bowPivotX, bowPivotY);
+  ctx.rotate(aimAngle);
+  if (bowImg.complete && bowImg.naturalWidth > 0) {
+    ctx.drawImage(bowImg, -BOW_GRIP_X, -BOW_GRIP_Y, BOW_W, BOW_H);
+  }
+  if (arrowImg.complete && arrowImg.naturalWidth > 0) {
+    ctx.drawImage(
+      arrowImg,
+      BOW_ARROW_TIP_OFFSET - ARROW_W - drawPullback,
+      -ARROW_H / 2,
+      ARROW_W,
+      ARROW_H,
+    );
+  }
+  ctx.restore();
+}
+
 export function GameCanvas({
   power,
   phase,
@@ -208,39 +295,20 @@ export function GameCanvas({
       ctx.fillStyle = "#1d2b1f";
       ctx.fillRect(0, groundY, width, height - groundY);
 
-      // Archer on the left side of the arena (right next to the power bar)
-      if (archerImg.complete && archerImg.naturalWidth > 0) {
-        ctx.drawImage(
-          archerImg,
-          archerX,
-          groundY - ARCHER_H + 10,
-          ARCHER_W,
-          ARCHER_H,
-        );
-      }
-
-      // Bow and nocked arrow rotated around the elf's front hand
-      const aimAngle = launchAngle.current;
-      const drawPullback =
-        latestRef.current.phase === "charging"
-          ? latestRef.current.power * 10
-          : 0;
-      ctx.save();
-      ctx.translate(bowPivotX, bowPivotY);
-      ctx.rotate(aimAngle);
-      if (bowImg.complete && bowImg.naturalWidth > 0) {
-        ctx.drawImage(bowImg, -BOW_GRIP_X, -BOW_GRIP_Y, BOW_W, BOW_H);
-      }
-      if (arrowImg.complete && arrowImg.naturalWidth > 0) {
-        ctx.drawImage(
-          arrowImg,
-          BOW_ARROW_TIP_OFFSET - ARROW_W - drawPullback,
-          -ARROW_H / 2,
-          ARROW_W,
-          ARROW_H,
-        );
-      }
-      ctx.restore();
+      // Archer, animated arms, bow, and nocked arrow
+      renderElf({
+        ctx,
+        archerImg,
+        bowImg,
+        arrowImg,
+        archerX,
+        archerY,
+        bowPivotX,
+        bowPivotY,
+        aimAngle: launchAngle.current,
+        power: latestRef.current.power,
+        isCharging: latestRef.current.phase === "charging",
+      });
 
       // orc grunt on opposite side
       const orcX = width - ORC_W - 24;
