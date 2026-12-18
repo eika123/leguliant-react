@@ -1,0 +1,70 @@
+.buff-bar {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 8px;
+  pointer-events: none;
+  z-index: 10;
+}
+
+.buff-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+
+.buff-icon-frame {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #0f172a;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.55);
+  border: 2px solid #94a3b8;
+}
+
+.buff-icon-frame--speed {
+  border-color: #38bdf8;
+  box-shadow:
+    0 0 8px rgba(56, 189, 248, 0.45),
+    0 2px 6px rgba(0, 0, 0, 0.55);
+}
+
+.buff-icon-frame--health {
+  border-color: #4ade80;
+  box-shadow:
+    0 0 8px rgba(74, 222, 128, 0.45),
+    0 2px 6px rgba(0, 0, 0, 0.55);
+}
+
+.buff-icon-image {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* Dark radial sweep showing elapsed fraction, matching WoW's buff countdown overlay. */
+.buff-cooldown-sweep {
+  position: absolute;
+  inset: 0;
+  background: conic-gradient(
+    rgba(2, 6, 23, 0.68) var(--buff-elapsed-deg, 0deg),
+    transparent var(--buff-elapsed-deg, 0deg)
+  );
+}
+
+.buff-timer {
+  font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  color: #f8fafc;
+  text-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.95),
+    0 0 4px rgba(0, 0, 0, 0.8);
+}

@@ -6,8 +6,11 @@ import elfQuiverSvg from "../../../icons/archer/elf-quiver.svg";
 import recurveLongbowSvg from "../../../icons/archer/bows/recurve-longbow.svg";
 import elvenLongbowSvg from "../../../icons/archer/bows/elven-longbow.svg";
 import arrowSvg from "../../../icons/archer/arrow.svg";
+import speedBuffSvg from "../../../icons/buffs/speed-buff.svg";
+import healthBuffSvg from "../../../icons/buffs/health-buff.svg";
 import orcGruntSvg from "../../../icons/monsters/orcs/orc-grunt.svg";
 import type { Point } from "../math";
+import type { BuffType, GroundBuff } from "../state/buffs";
 import {
   DEFAULT_CANVAS_HEIGHT_PX,
   DEFAULT_CANVAS_WIDTH_PX,
@@ -40,6 +43,7 @@ import {
   drawArrows,
   drawFigureHitboxes,
   drawGround,
+  drawGroundBuffs,
   drawOrc,
 } from "./scene-renderer";
 import "./game-canvas.css";
@@ -50,6 +54,7 @@ interface GameCanvasProps {
   archerX: number;
   moveDirection?: number;
   bowId?: BowId;
+  groundBuffs?: readonly GroundBuff[];
   width?: number;
   height?: number;
   showHitboxes?: boolean;
@@ -62,6 +67,7 @@ interface SpriteAssets {
   quiver: HTMLImageElement;
   bows: Record<BowId, HTMLImageElement>;
   arrow: HTMLImageElement;
+  buffs: Record<BuffType, HTMLImageElement>;
   orcGrunt: HTMLImageElement;
 }
 
@@ -136,6 +142,7 @@ export function GameCanvas({
   archerX,
   moveDirection = 0,
   bowId = "elven-longbow",
+  groundBuffs = [],
   width = DEFAULT_CANVAS_WIDTH_PX,
   height = DEFAULT_CANVAS_HEIGHT_PX,
   showHitboxes = false,
@@ -148,6 +155,7 @@ export function GameCanvas({
     archerX,
     moveDirection,
     bowId,
+    groundBuffs,
   });
   latestPropsRef.current = {
     power,
@@ -156,6 +164,7 @@ export function GameCanvas({
     archerX,
     moveDirection,
     bowId,
+    groundBuffs,
   };
 
   // Stage 2 will lift arrow/walk-phase ownership and hit-event handling into game-state.tsx.
@@ -213,6 +222,10 @@ export function GameCanvas({
         "elven-longbow": loadImage(elvenLongbowSvg),
       },
       arrow: loadImage(arrowSvg),
+      buffs: {
+        speed: loadImage(speedBuffSvg),
+        health: loadImage(healthBuffSvg),
+      },
       orcGrunt: loadImage(orcGruntSvg),
     };
   }, []);
@@ -248,6 +261,7 @@ export function GameCanvas({
         power: currentPower,
         phase: currentPhase,
         showHitboxes: shouldShowHitboxes,
+        groundBuffs: currentGroundBuffs,
       } = latestPropsRef.current;
 
       const movedDistancePx = Math.abs(currentArcherX - prevArcherX);
@@ -272,6 +286,14 @@ export function GameCanvas({
         : DEFAULT_AIM_ANGLE_RAD;
 
       const sprites = spritesRef.current;
+      drawGroundBuffs(
+        ctx,
+        currentGroundBuffs,
+        sprites?.buffs,
+        groundY,
+        nowMs / 1000,
+      );
+
       if (sprites) {
         renderArcher({
           ctx,
