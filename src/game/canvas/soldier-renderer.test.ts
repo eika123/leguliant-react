@@ -23,7 +23,8 @@ describe("soldier-renderer pose math", () => {
       ELF_SOLDIER_RIG,
       0.64,
     );
-    const spineX = 24 + ELF_SOLDIER_RIG.width * ELF_SOLDIER_RIG.spineCenterRatioX;
+    const spineX =
+      24 + ELF_SOLDIER_RIG.width * ELF_SOLDIER_RIG.spineCenterRatioX;
 
     expect(runningFront.y).toBe(standingFront.y);
     expect(runningFront.x - spineX).toBeCloseTo(

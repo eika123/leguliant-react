@@ -13,10 +13,7 @@ import {
 } from "./soldier-renderer";
 
 export type HumanoidEnemyType =
-  | "orc-grunt"
-  | "orc-berserker"
-  | "cave-troll"
-  | "moss-troll";
+  "orc-grunt" | "orc-berserker" | "cave-troll" | "moss-troll";
 
 export type EnemyWeaponType = "cleaver" | "battleaxe" | "club" | "moss-club";
 

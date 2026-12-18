@@ -278,8 +278,7 @@ export function GameCanvas({
         world.elapsedTimeSec,
       );
 
-      const torsoScaleX =
-        world.moveDirection !== 0 ? RUNNING_TORSO_SCALE_X : 1;
+      const torsoScaleX = world.moveDirection !== 0 ? RUNNING_TORSO_SCALE_X : 1;
       const frontShoulder = getArcherFrontShoulder(
         world.archerX,
         world.archerY,

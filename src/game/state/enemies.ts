@@ -277,7 +277,10 @@ export function createInitialEnemies(
       maxSpawnX,
       stageWidthPx * INITIAL_SPAWN_RANGE_CONFIG.minStageWidthRatio,
     );
-    const spawnX = randomIntFn(Math.floor(minSpawnX), Math.floor(maxSpawnX) + 1);
+    const spawnX = randomIntFn(
+      Math.floor(minSpawnX),
+      Math.floor(maxSpawnX) + 1,
+    );
     return createEnemy(id, type, spawnX, groundY);
   });
 }
@@ -322,7 +325,8 @@ export function stepEnemy(
   const definition = ENEMY_DEFINITIONS[enemy.type];
   const enemyCenterX = getEnemyCenterX(enemy);
   const horizontalGapPx = enemyCenterX - archerCenterX;
-  const distanceToStopPx = Math.abs(horizontalGapPx) - definition.stopDistancePx;
+  const distanceToStopPx =
+    Math.abs(horizontalGapPx) - definition.stopDistancePx;
   const nextCooldownSec = Math.max(
     0,
     enemy.attackCooldownRemainingSec - deltaTimeSec,
@@ -502,7 +506,8 @@ export function stepEnemies(
           x: ramUpdate.ram.x + slotOffsetPx,
           state: isRamMoving ? "running" : "attacking",
           walkPhase: isRamMoving
-            ? (enemy.walkPhase + ramUpdate.movedPx / definition.strideLengthPx) %
+            ? (enemy.walkPhase +
+                ramUpdate.movedPx / definition.strideLengthPx) %
               1
             : 0,
         });

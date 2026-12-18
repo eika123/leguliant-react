@@ -585,7 +585,10 @@ export function stepMeleeAttack(
   state: MeleeAttackState,
   deltaTimeSec: number,
 ): MeleeAttackState {
-  const nextCooldownSec = Math.max(0, state.cooldownRemainingSec - deltaTimeSec);
+  const nextCooldownSec = Math.max(
+    0,
+    state.cooldownRemainingSec - deltaTimeSec,
+  );
   if (!state.isActive) {
     return { ...state, cooldownRemainingSec: nextCooldownSec };
   }
@@ -661,7 +664,8 @@ export function createBloodSplatter(
           BLOOD_SPLATTER_CONFIG.minSpeedPxPerSec);
     const baseAngleRad = sprayDirectionX === 1 ? -0.35 : Math.PI + 0.35;
     const angleRad =
-      baseAngleRad + (randomFn() * 2 - 1) * BLOOD_SPLATTER_CONFIG.spreadAngleRad;
+      baseAngleRad +
+      (randomFn() * 2 - 1) * BLOOD_SPLATTER_CONFIG.spreadAngleRad;
     const radiusPx =
       BLOOD_SPLATTER_CONFIG.minRadiusPx +
       randomFn() *

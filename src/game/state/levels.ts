@@ -1,9 +1,9 @@
-import { ELF_ARCHER_RIG, getArcherFrontShoulder } from "../canvas/archer-renderer";
-import { limitToRange } from "../math";
 import {
-  calculateAimAngle,
-  getArcherPositionY,
-} from "./combat-simulation";
+  ELF_ARCHER_RIG,
+  getArcherFrontShoulder,
+} from "../canvas/archer-renderer";
+import { limitToRange } from "../math";
+import { calculateAimAngle, getArcherPositionY } from "./combat-simulation";
 import {
   RAM_CREW_CONFIG,
   createEnemy,
@@ -279,7 +279,11 @@ export function stepAllyArchers(
 
     if (ally.isCharging) {
       const nextDrawElapsed = ally.drawElapsedSec + deltaTimeSec;
-      const drawRatio = limitToRange(nextDrawElapsed / ally.drawDurationSec, 0, 1);
+      const drawRatio = limitToRange(
+        nextDrawElapsed / ally.drawDurationSec,
+        0,
+        1,
+      );
 
       if (nextDrawElapsed >= ally.drawDurationSec) {
         firedShots.push({

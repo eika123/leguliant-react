@@ -288,7 +288,10 @@ function GameState({
   useEffect(() => {
     if (phase === "charging") {
       chargePowerRef.current = power;
-    } else if (previousPhaseRef.current === "charging" && phase === "released") {
+    } else if (
+      previousPhaseRef.current === "charging" &&
+      phase === "released"
+    ) {
       const world = worldRef.current;
       const torsoScaleX = moveDirection !== 0 ? RUNNING_TORSO_SCALE_X : 1;
       const frontShoulder = getArcherFrontShoulder(
@@ -363,7 +366,10 @@ function GameState({
         world.enemies = world.enemies
           .map((enemy) =>
             enemy.state === "dead"
-              ? { ...enemy, deathElapsedSec: enemy.deathElapsedSec + deltaTimeSec }
+              ? {
+                  ...enemy,
+                  deathElapsedSec: enemy.deathElapsedSec + deltaTimeSec,
+                }
               : enemy,
           )
           .filter(
@@ -632,7 +638,11 @@ function GameState({
           enemies: meleeHitEnemies,
           defeatedEnemyIds: meleeDefeatedIds,
           appliedHits: meleeAppliedHits,
-        } = applyMeleeHits(finalEnemies, meleeHitIds, MELEE_ATTACK_CONFIG.damage);
+        } = applyMeleeHits(
+          finalEnemies,
+          meleeHitIds,
+          MELEE_ATTACK_CONFIG.damage,
+        );
         finalEnemies = meleeHitEnemies;
         newlyDefeatedCount += meleeDefeatedIds.length;
         allAppliedHits.push(...meleeAppliedHits);

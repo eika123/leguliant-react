@@ -181,13 +181,9 @@ describe("combat-simulation", () => {
       y: 50,
     };
 
-    const result = stepArrows(
-      [groundArrow, offScreenArrow],
-      0.1,
-      640,
-      300,
-      [SAMPLE_TARGET],
-    );
+    const result = stepArrows([groundArrow, offScreenArrow], 0.1, 640, 300, [
+      SAMPLE_TARGET,
+    ]);
     expect(result.arrows.length).toBe(1);
     expect(result.arrows[0]!.y).toBe(300);
     expect(result.arrows[0]!.isStuck).toBe(true);

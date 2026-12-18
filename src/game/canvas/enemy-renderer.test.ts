@@ -5,7 +5,11 @@ import {
   computeEnemySwingPose,
   isHumanoidEnemyType,
 } from "./enemy-renderer";
-import { computeRunLegPose, samplePelvisBob, solveTwoBoneIK } from "./run-cycle";
+import {
+  computeRunLegPose,
+  samplePelvisBob,
+  solveTwoBoneIK,
+} from "./run-cycle";
 
 describe("enemy-renderer kinematics", () => {
   test("classifies orcs and trolls as humanoid and spiders as non-humanoid", () => {
@@ -45,7 +49,10 @@ describe("enemy-renderer kinematics", () => {
 
   test("all humanoid enemy rigs preserve finite 2-bone IK leg and arm lengths", () => {
     for (const rig of Object.values(HUMANOID_ENEMY_RIGS)) {
-      const hip = { x: rig.width * rig.runHipRatio.x, y: rig.height * rig.runHipRatio.y };
+      const hip = {
+        x: rig.width * rig.runHipRatio.x,
+        y: rig.height * rig.runHipRatio.y,
+      };
       const shoulder = {
         x: rig.width * rig.frontShoulderRatio.x,
         y: rig.height * rig.frontShoulderRatio.y,
@@ -55,7 +62,8 @@ describe("enemy-renderer kinematics", () => {
       for (let i = 0; i < 10; i++) {
         const phase = i / 10;
         const bob = samplePelvisBob(phase);
-        const groundAnkleY = rig.groundOffsetY - rig.ankleHeightAboveGround - bob;
+        const groundAnkleY =
+          rig.groundOffsetY - rig.ankleHeightAboveGround - bob;
         const legPose = computeRunLegPose(
           hip,
           groundAnkleY,

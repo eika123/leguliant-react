@@ -134,11 +134,7 @@ describe("enemies state logic", () => {
       troll.maxHp - ARROW_DAMAGE_CONFIG.maxBodyDamage,
     );
 
-    const fadedOut = stepEnemies(
-      result.enemies,
-      80,
-      ENEMY_DEATH_DURATION_SEC,
-    );
+    const fadedOut = stepEnemies(result.enemies, 80, ENEMY_DEATH_DURATION_SEC);
     expect(fadedOut.enemies.map((enemy) => enemy.id)).toEqual(["troll-1"]);
     expect(result.appliedHits).toEqual([
       {
@@ -256,15 +252,18 @@ describe("enemies state logic", () => {
   test("battering ram is immune to normal arrows and catches fire from fire arrows", () => {
     const ram = createEnemy("ram-1", "battering-ram", 800, 576);
 
-    const normalHit = applyArrowHits([ram], [
-      {
-        arrowId: 1,
-        targetId: "ram-1",
-        hitZone: "body",
-        impactPower: 1,
-        isFireArrow: false,
-      },
-    ]);
+    const normalHit = applyArrowHits(
+      [ram],
+      [
+        {
+          arrowId: 1,
+          targetId: "ram-1",
+          hitZone: "body",
+          impactPower: 1,
+          isFireArrow: false,
+        },
+      ],
+    );
     expect(normalHit.enemies[0]!.hp).toBe(ram.maxHp);
     expect(normalHit.enemies[0]!.isBurning).toBeFalsy();
     expect(normalHit.appliedHits[0]!.isImmune).toBe(true);

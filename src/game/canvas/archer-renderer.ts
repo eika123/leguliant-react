@@ -893,7 +893,13 @@ function drawElvenBlade(
   // Gold cross-guard / collar
   ctx.fillStyle = ELVEN_BLADE_STYLE.guardColor;
   ctx.beginPath();
-  ctx.roundRect(-1.5, -ELVEN_BLADE_STYLE.guardRadiusPx, 3, ELVEN_BLADE_STYLE.guardRadiusPx * 2, 1.2);
+  ctx.roundRect(
+    -1.5,
+    -ELVEN_BLADE_STYLE.guardRadiusPx,
+    3,
+    ELVEN_BLADE_STYLE.guardRadiusPx * 2,
+    1.2,
+  );
   ctx.fill();
 
   if (showSlashStreak) {
@@ -975,7 +981,9 @@ function drawMeleeBladeArms(
   backShoulder: Point,
   meleePose: MeleeRenderPose,
 ): void {
-  const thrust = Math.sin(Math.max(0, Math.min(1, meleePose.progress)) * Math.PI);
+  const thrust = Math.sin(
+    Math.max(0, Math.min(1, meleePose.progress)) * Math.PI,
+  );
   const isPeak = meleePose.progress >= 0.2 && meleePose.progress <= 0.7;
 
   const frontIsStabbing = meleePose.bladeSide === "front";

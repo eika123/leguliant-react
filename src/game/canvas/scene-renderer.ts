@@ -108,7 +108,12 @@ export function drawFortressWallAndRoad(
   const roadHeightPx = 30;
   ctx.save();
   ctx.fillStyle = SCENE_STYLE_CONFIG.roadBaseColor;
-  ctx.fillRect(wallWidthPx - 12, roadTopY, canvasWidthPx - wallWidthPx + 12, roadHeightPx);
+  ctx.fillRect(
+    wallWidthPx - 12,
+    roadTopY,
+    canvasWidthPx - wallWidthPx + 12,
+    roadHeightPx,
+  );
   ctx.fillStyle = SCENE_STYLE_CONFIG.roadEdgeColor;
   ctx.fillRect(wallWidthPx - 12, roadTopY, canvasWidthPx - wallWidthPx + 12, 3);
   ctx.fillRect(
@@ -169,10 +174,24 @@ export function drawFortressWallAndRoad(
   const merlonWidthPx = 28;
   const merlonGapPx = 18;
   const merlonHeightPx = 18;
-  for (let x = 8; x + merlonWidthPx <= wallWidthPx; x += merlonWidthPx + merlonGapPx) {
+  for (
+    let x = 8;
+    x + merlonWidthPx <= wallWidthPx;
+    x += merlonWidthPx + merlonGapPx
+  ) {
     ctx.fillStyle = SCENE_STYLE_CONFIG.wallBaseColor;
-    ctx.fillRect(x, wallTopY - 8 - merlonHeightPx, merlonWidthPx, merlonHeightPx);
-    ctx.strokeRect(x, wallTopY - 8 - merlonHeightPx, merlonWidthPx, merlonHeightPx);
+    ctx.fillRect(
+      x,
+      wallTopY - 8 - merlonHeightPx,
+      merlonWidthPx,
+      merlonHeightPx,
+    );
+    ctx.strokeRect(
+      x,
+      wallTopY - 8 - merlonHeightPx,
+      merlonWidthPx,
+      merlonHeightPx,
+    );
   }
 
   // 4. Arched iron-bound fortress gate at the right base of the wall
@@ -246,7 +265,12 @@ function drawEnemyHealthBar(
   ctx.fillStyle = SCENE_STYLE_CONFIG.enemyHealthBarTrackColor;
   ctx.strokeStyle = SCENE_STYLE_CONFIG.enemyHealthBarBorderColor;
   ctx.lineWidth = 1;
-  ctx.fillRect(barX, barY, barWidthPx, SCENE_STYLE_CONFIG.enemyHealthBarHeightPx);
+  ctx.fillRect(
+    barX,
+    barY,
+    barWidthPx,
+    SCENE_STYLE_CONFIG.enemyHealthBarHeightPx,
+  );
   ctx.fillStyle = SCENE_STYLE_CONFIG.enemyHealthBarFillColor;
   ctx.fillRect(
     barX,
@@ -358,7 +382,9 @@ export function drawEnemies(
     const fallProgress = Math.min(1, deathProgress / 0.45);
     const easedFall = 1 - (1 - fallProgress) * (1 - fallProgress);
     const deathAlpha =
-      deathProgress <= 0.45 ? 1 : Math.max(0, 1 - (deathProgress - 0.45) / 0.55);
+      deathProgress <= 0.45
+        ? 1
+        : Math.max(0, 1 - (deathProgress - 0.45) / 0.55);
 
     const bobY = isRunning
       ? -Math.abs(Math.sin(enemy.walkPhase * Math.PI * 2)) *
@@ -564,7 +590,8 @@ export function drawDamageNumbers(
   ctx.lineJoin = "round";
 
   for (const entry of damageNumbers) {
-    const progress = entry.lifetimeSec > 0 ? entry.elapsedSec / entry.lifetimeSec : 1;
+    const progress =
+      entry.lifetimeSec > 0 ? entry.elapsedSec / entry.lifetimeSec : 1;
     const fadeStart = SCENE_STYLE_CONFIG.damageFadeStartRatio;
     const alpha =
       progress <= fadeStart
