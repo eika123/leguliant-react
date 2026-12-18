@@ -24,6 +24,7 @@ interface GameCanvasProps {
   power: number;
   phase: string;
   archerX: number;
+  moveDir?: number;
   width?: number;
   height?: number;
   showHitboxes?: boolean;
@@ -184,14 +185,15 @@ export function GameCanvas({
   power,
   phase,
   archerX,
+  moveDir = 0,
   width = 640,
   height = 480,
   showHitboxes = false,
 }: GameCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const latestRef = useRef({ power, phase, showHitboxes, archerX });
+  const latestRef = useRef({ power, phase, showHitboxes, archerX, moveDir });
 
-  latestRef.current = { power, phase, showHitboxes, archerX };
+  latestRef.current = { power, phase, showHitboxes, archerX, moveDir };
 
   const arrowsRef = useRef<Arrow[]>([]);
   const prevPhaseRef = useRef(phase);
@@ -256,7 +258,6 @@ export function GameCanvas({
 
     let animationFrameId = 0;
     let lastTime = performance.now();
-    let prevArcherX = latestRef.current.archerX;
     let walkPhase = 0;
 
     const render = (now: number) => {
@@ -272,11 +273,10 @@ export function GameCanvas({
       ctx.fillRect(0, groundY, width, height - groundY);
 
       // Archer, animated arms, bow, and nocked arrow
-      const currentArcherX = latestRef.current.archerX;
-      const movedX = currentArcherX - prevArcherX;
-      prevArcherX = currentArcherX;
-      if (Math.abs(movedX) > 0.01) {
-        walkPhase += movedX * 0.15;
+      const { archerX: currentArcherX, moveDir: currentMoveDir } =
+        latestRef.current;
+      if (currentMoveDir !== 0) {
+        walkPhase += dt * 14;
       } else {
         walkPhase = 0;
       }
@@ -295,6 +295,7 @@ export function GameCanvas({
           power: latestRef.current.power,
           isCharging: latestRef.current.phase === "charging",
           walkPhase,
+          moveDir: currentMoveDir,
         });
       }
 

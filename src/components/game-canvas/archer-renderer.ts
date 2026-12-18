@@ -103,6 +103,7 @@ export interface RenderArcherParams {
   power: number;
   isCharging: boolean;
   walkPhase?: number;
+  moveDir?: number;
   rig?: ArcherRigConfig;
   bow?: BowConfig;
   arrow?: ArrowSpriteConfig;
@@ -232,23 +233,43 @@ export function renderArcher({
   power,
   isCharging,
   walkPhase = 0,
+  moveDir = 0,
   rig = ELF_ARCHER_RIG,
   bow = RECURVE_LONGBOW_CONFIG,
   arrow = STANDARD_ARROW_CONFIG,
 }: RenderArcherParams): void {
   const drawPower = isCharging ? power : 0;
   const drawPullback = drawPower * rig.maxPullback;
+  const isMoving = moveDir !== 0;
+  const facingLeft = moveDir < 0 && !isCharging;
 
-  drawSoldierBody(ctx, bodyImg, x, y, rig);
-  drawSoldierLegs(ctx, x, y, rig, walkPhase);
+  const runBobY = isMoving ? -Math.abs(Math.cos(walkPhase)) * 3.5 : 0;
+  const runLean = isMoving ? 0.08 : 0;
+  const centerX = x + rig.width / 2;
+  const centerY = y + rig.height / 2;
 
+  ctx.save();
+  if (isMoving) {
+    ctx.translate(centerX, centerY + runBobY);
+    if (facingLeft) {
+      ctx.scale(-1, 1);
+    }
+    ctx.rotate(runLean);
+    ctx.translate(-centerX, -centerY);
+  }
+
+  const bodyScaleX = isMoving ? 0.64 : 1;
+  drawSoldierBody(ctx, bodyImg, x, y, rig, bodyScaleX);
+  drawSoldierLegs(ctx, x, y, rig, isMoving ? walkPhase : 0);
+
+  const effectiveAimAngle = facingLeft ? -0.12 : aimAngle;
   const { nockLocalX, bowPivot } = drawArcherBowArms(
     ctx,
     rig,
     bow,
     arrow,
     drawPullback,
-    aimAngle,
+    effectiveAimAngle,
     x,
     y,
   );
@@ -260,8 +281,9 @@ export function renderArcher({
     bowPivot,
     arrow,
     arrowImg,
-    aimAngle,
+    effectiveAimAngle,
     nockLocalX,
     drawPullback,
   );
+  ctx.restore();
 }

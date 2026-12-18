@@ -19,6 +19,7 @@ function GameState({ width, height }: GameStateProps) {
   const [archerX, setArcherX] = useState(24);
   const movingLeft = useKeyHold("KeyJ");
   const movingRight = useKeyHold("KeyK");
+  const moveDir = (movingRight ? 1 : 0) - (movingLeft ? 1 : 0);
 
   useEffect(() => {
     if (!movingLeft && !movingRight) return;
@@ -55,6 +56,7 @@ function GameState({ width, height }: GameStateProps) {
         width={width}
         height={height}
         archerX={archerX}
+        moveDir={moveDir}
       />
     </>
   );
