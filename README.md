@@ -46,7 +46,7 @@ bun dev
 Build for production:
 
 ```bash
-bun build
+bun run build
 ```
 
 Run in production mode:
