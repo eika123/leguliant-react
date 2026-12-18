@@ -52,7 +52,7 @@ export interface SkirtStripTransform {
 const ELF_SVG_WIDTH = 140;
 const ELF_SVG_HEIGHT = 200;
 
-function svgRatio(svgX: number, svgY: number): Point {
+export function svgRatio(svgX: number, svgY: number): Point {
   return { x: svgX / ELF_SVG_WIDTH, y: svgY / ELF_SVG_HEIGHT };
 }
 
@@ -99,20 +99,6 @@ const HAIR_RUN_CONFIG = {
   backpedalSwingRad: -0.1,
   forwardStretchScaleX: 1.1,
   backpedalStretchScaleX: 0.96,
-} as const;
-
-const QUIVER_CONFIG = {
-  strapOuterColor: "#23140b",
-  strapOuterWidthPx: 4.2,
-  strapInnerColor: "#4a2e1b",
-  strapInnerWidthPx: 2.4,
-  standingStrapStartRatio: svgRatio(45, 61),
-  standingStrapEndRatio: svgRatio(71, 108),
-  runningStrapStartRatio: svgRatio(44, 82),
-  runningStrapEndRatio: svgRatio(60, 62),
-  runningAnchorRatio: svgRatio(44, 82),
-  runningDrawOffsetRatio: svgRatio(36, 80),
-  runningTiltRad: -0.15,
 } as const;
 
 const BODY_RUN_CONFIG = {
@@ -567,27 +553,6 @@ export function drawSoldierHair(
   ctx.restore();
 }
 
-function drawLeatherStrap(
-  ctx: CanvasRenderingContext2D,
-  startX: number,
-  startY: number,
-  endX: number,
-  endY: number,
-): void {
-  ctx.save();
-  ctx.lineCap = "round";
-  ctx.strokeStyle = QUIVER_CONFIG.strapOuterColor;
-  ctx.lineWidth = QUIVER_CONFIG.strapOuterWidthPx;
-  ctx.beginPath();
-  ctx.moveTo(startX, startY);
-  ctx.lineTo(endX, endY);
-  ctx.stroke();
-  ctx.strokeStyle = QUIVER_CONFIG.strapInnerColor;
-  ctx.lineWidth = QUIVER_CONFIG.strapInnerWidthPx;
-  ctx.stroke();
-  ctx.restore();
-}
-
 export function getSoldierShoulder(
   x: number,
   y: number,
@@ -754,68 +719,6 @@ export function drawHand(
   ctx.arc(position.x, position.y, radius, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
-  ctx.restore();
-}
-
-/**
- * Renders the diagonal cross-body leather quiver strap over the vest/tunic
- * when standing (so it remains visible even while the quiver sits under the hair).
- */
-export function drawSoldierQuiverStrap(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  rig: SoldierRigConfig,
-): void {
-  drawLeatherStrap(
-    ctx,
-    x + rig.width * QUIVER_CONFIG.standingStrapStartRatio.x,
-    y + rig.height * QUIVER_CONFIG.standingStrapStartRatio.y,
-    x + rig.width * QUIVER_CONFIG.standingStrapEndRatio.x,
-    y + rig.height * QUIVER_CONFIG.standingStrapEndRatio.y,
-  );
-}
-
-/**
- * Renders the soldier's quiver on the back, pinning the upper cloak.
- */
-export function drawSoldierQuiver(
-  ctx: CanvasRenderingContext2D,
-  quiverImg: HTMLImageElement,
-  x: number,
-  y: number,
-  rig: SoldierRigConfig,
-  isRunning = false,
-): void {
-  if (!quiverImg.complete || quiverImg.naturalWidth <= 0) return;
-
-  if (!isRunning) {
-    ctx.drawImage(quiverImg, x, y, rig.width, rig.height);
-    return;
-  }
-
-  // Leather shoulder strap visually pinning the upper cloak to the elf's back/shoulder
-  drawLeatherStrap(
-    ctx,
-    x + rig.width * QUIVER_CONFIG.runningStrapStartRatio.x,
-    y + rig.height * QUIVER_CONFIG.runningStrapStartRatio.y,
-    x + rig.width * QUIVER_CONFIG.runningStrapEndRatio.x,
-    y + rig.height * QUIVER_CONFIG.runningStrapEndRatio.y,
-  );
-
-  // Keep the '\' slant and tilt further back when running (net ~ -26 deg after runLean)
-  const anchorX = x + rig.width * QUIVER_CONFIG.runningAnchorRatio.x;
-  const anchorY = y + rig.height * QUIVER_CONFIG.runningAnchorRatio.y;
-  ctx.save();
-  ctx.translate(anchorX, anchorY);
-  ctx.rotate(QUIVER_CONFIG.runningTiltRad);
-  ctx.drawImage(
-    quiverImg,
-    -rig.width * QUIVER_CONFIG.runningDrawOffsetRatio.x,
-    -rig.height * QUIVER_CONFIG.runningDrawOffsetRatio.y,
-    rig.width,
-    rig.height,
-  );
   ctx.restore();
 }
 
