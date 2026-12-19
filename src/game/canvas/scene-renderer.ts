@@ -23,6 +23,7 @@ import { STANDARD_ARROW_CONFIG } from "./archer-renderer";
 import { isHumanoidEnemyType, renderHumanoidEnemy } from "./enemy-renderer";
 import {
   RAMPART_PERSPECTIVE_CONFIG,
+  getRampartGateTargetX,
   projectGateFacePoint,
   projectRampartDepth,
 } from "./rampart-perspective";
@@ -553,8 +554,8 @@ function drawMainCurtainWallAndGate(
   ctx.closePath();
   ctx.fill();
 
-  // Forbidden breach line in front of the foreground gate
-  const dangerX = near.outerEdgeX + gateDangerBufferPx;
+  // Forbidden breach line in front of the arched wooden gate
+  const dangerX = getRampartGateTargetX(groundY) + gateDangerBufferPx;
   ctx.strokeStyle = SCENE_STYLE_CONFIG.gateDangerLineColor;
   ctx.lineWidth = 2;
   ctx.setLineDash([6, 5]);
@@ -643,8 +644,7 @@ function drawMainCurtainWallAndGate(
   }
 
   // Front-facing arched iron-bound gate built directly into the near curtain wall
-  const gateStartT = 0.06;
-  const gateEndT = 0.3;
+  const { gateStartT, gateEndT } = RAMPART_PERSPECTIVE_CONFIG;
   const gateMidT = (gateStartT + gateEndT) / 2;
   const shoulderRatio = 0.42;
   const peakRatio = 0.62;
@@ -1588,7 +1588,16 @@ export function drawEnemies(
 ): void {
   if (!enemyImages) return;
 
-  for (const enemy of enemies) {
+  // Depth-sort enemies far-to-near by their feet baseline for clean 2.5D overlap.
+  const sortedEnemies = [...enemies].sort((a, b) => {
+    const defA = ENEMY_DEFINITIONS[a.type];
+    const defB = ENEMY_DEFINITIONS[b.type];
+    const feetA = a.y + defA.heightPx - defA.groundOverlapPx;
+    const feetB = b.y + defB.heightPx - defB.groundOverlapPx;
+    return feetA - feetB;
+  });
+
+  for (const enemy of sortedEnemies) {
     const image = enemyImages[enemy.type];
     if (!image.complete || image.naturalWidth <= 0) continue;
 
@@ -1642,13 +1651,15 @@ export function drawEnemies(
             SCENE_STYLE_CONFIG.enemyRunRockAmplitudeRad
           : 0;
 
+    const enemyFeetY =
+      enemy.y + definition.heightPx - definition.groundOverlapPx;
     ctx.save();
     ctx.globalAlpha = deathAlpha;
     ctx.fillStyle = SCENE_STYLE_CONFIG.enemyShadowColor;
     ctx.beginPath();
     ctx.ellipse(
       centerX + (isHumanoidEnemyType(enemy.type) ? 0 : swingOffsetX * 0.5),
-      groundY + 2,
+      enemyFeetY + 2,
       definition.widthPx *
         SCENE_STYLE_CONFIG.enemyShadowWidthRatio *
         (1 + easedFall * 0.35),

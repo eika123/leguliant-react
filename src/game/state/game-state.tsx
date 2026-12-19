@@ -12,7 +12,12 @@ import {
   getArcherFrontShoulder,
   type BowId,
 } from "../canvas/archer-renderer";
-import { getRampartArcherPlacement } from "../canvas/rampart-perspective";
+import {
+  getEnemyRoadOffsetPx,
+  getRampartArcherPlacement,
+  getRampartGateTargetX,
+  getSiegeRoadCenterY,
+} from "../canvas/rampart-perspective";
 import GameCanvas from "../canvas/game-canvas";
 import type { Point } from "../math";
 import {
@@ -52,6 +57,7 @@ import {
 import { useKeyHold, usePowerCharge } from "./effects";
 import {
   ENEMY_DEATH_DURATION_SEC,
+  ENEMY_DEFINITIONS,
   applyArrowHits,
   applyMeleeHits,
   createEnemy,
@@ -591,13 +597,29 @@ function GameState({
         ELF_ARCHER_RIG.width,
       );
       const enemyTargetX = level.isWallLevel
-        ? level.wallWidthPx
+        ? getRampartGateTargetX(groundY)
         : archerCenterX;
-      const { enemies: movedEnemies, playerDamage } = stepEnemies(
+      const { enemies: steppedEnemies, playerDamage } = stepEnemies(
         world.enemies,
         enemyTargetX,
         deltaTimeSec,
       );
+      // On Level 1, keep enemies walking along the brown siege road into the gate center
+      // with deterministic dispersion around the doorway so swarms fan out organically.
+      const movedEnemies = level.isWallLevel
+        ? steppedEnemies.map((enemy) => {
+            const definition = ENEMY_DEFINITIONS[enemy.type];
+            const centerX = enemy.x + definition.widthPx / 2;
+            const spreadPx = enemy.type === "battering-ram" ? 6 : 22;
+            const roadY =
+              getSiegeRoadCenterY(centerX, width, groundY) +
+              getEnemyRoadOffsetPx(enemy.id, spreadPx);
+            return {
+              ...enemy,
+              y: roadY - definition.heightPx + definition.groundOverlapPx,
+            };
+          })
+        : steppedEnemies;
 
       // Step fellow elven archers on the wall and spawn their arrows
       if (world.allies.length > 0) {
@@ -760,7 +782,7 @@ function GameState({
       world.enemies = finalEnemies;
 
       if (level.isWallLevel) {
-        if (hasBatteringRamBreachedWall(finalEnemies, level)) {
+        if (hasBatteringRamBreachedWall(finalEnemies, level, groundY)) {
           missionRef.current = { ...missionRef.current, status: "defeated" };
           setMissionStatus("defeated");
         } else {

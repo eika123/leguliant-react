@@ -25,6 +25,9 @@ export const RAMPART_PERSPECTIVE_CONFIG = {
   nearParapetHeightPx: 30,
   /** Height of each stone merlon above the breastwork at foreground scale. */
   nearMerlonHeightPx: 22,
+  /** Normalized depth span along the outer curtain wall occupied by the wooden gate doors. */
+  gateStartT: 0.06,
+  gateEndT: 0.3,
 } as const;
 
 export interface RampartSlice {
@@ -103,6 +106,53 @@ export function projectGateFacePoint(
     x: slice.outerEdgeX,
     y: slice.baseY - clampedHeight * slice.wallHeightPx,
   };
+}
+
+/** Returns the horizontal X coordinate of the front-facing wooden gate's center. */
+export function getRampartGateTargetX(groundY: number): number {
+  return getRampartGateTarget(groundY).x;
+}
+
+/** Returns the exact `{ x, y }` screen coordinates at the base center of the wooden gate doors. */
+export function getRampartGateTarget(groundY: number): Point {
+  const gateMidT =
+    (RAMPART_PERSPECTIVE_CONFIG.gateStartT +
+      RAMPART_PERSPECTIVE_CONFIG.gateEndT) /
+    2;
+  const slice = projectRampartDepth(gateMidT, groundY);
+  return { x: slice.outerEdgeX, y: slice.baseY };
+}
+
+/**
+ * Returns the vertical center Y of the cobblestone siege road at horizontal coordinate `x`,
+ * keeping marching monsters and battering rams walking directly on the road into the gate.
+ */
+export function getSiegeRoadCenterY(
+  x: number,
+  canvasWidthPx: number,
+  groundY: number,
+): number {
+  const gateTarget = getRampartGateTarget(groundY);
+  const roadEndCenterY = groundY - 17;
+  const spanX = Math.max(1, canvasWidthPx - gateTarget.x);
+  const t = limitToRange((x - gateTarget.x) / spanX, 0, 1);
+  return gateTarget.y + (roadEndCenterY - gateTarget.y) * t;
+}
+
+/**
+ * Computes a deterministic vertical dispersion offset (in pixels) from an enemy's ID
+ * so mobs fan out naturally around the center of the gate without frame-to-frame jitter.
+ */
+export function getEnemyRoadOffsetPx(
+  enemyId: string,
+  maxSpreadPx = 22,
+): number {
+  let hash = 0;
+  for (let i = 0; i < enemyId.length; i++) {
+    hash = (hash * 31 + enemyId.charCodeAt(i)) | 0;
+  }
+  const normalized = (Math.abs(hash) % 1000) / 999;
+  return (normalized * 2 - 1) * maxSpreadPx;
 }
 
 /**

@@ -5,6 +5,7 @@ import {
 import {
   RAMPART_PERSPECTIVE_CONFIG,
   getRampartArcherPlacement,
+  getRampartGateTargetX,
 } from "../canvas/rampart-perspective";
 import { limitToRange } from "../math";
 import { calculateAimAngle } from "./combat-simulation";
@@ -355,9 +356,10 @@ export function createLevelEnemies(
 export function hasBatteringRamBreachedWall(
   enemies: readonly Enemy[],
   level: LevelConfig,
+  groundY = 576,
 ): boolean {
   if (!level.isWallLevel) return false;
-  const breachX = level.wallWidthPx + level.gateDangerBufferPx;
+  const breachX = getRampartGateTargetX(groundY) + level.gateDangerBufferPx;
   return enemies.some(
     (enemy) =>
       enemy.type === "battering-ram" &&

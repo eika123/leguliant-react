@@ -301,15 +301,16 @@ export function getEnemyCenterX(enemy: Enemy): number {
 /** Computes head and body collision rectangles using the enemy type's hitbox ratios. */
 export function getEnemyHitboxes(
   enemy: Enemy,
-  groundY: number,
+  _groundY: number,
 ): FigureHitboxes {
   const definition = ENEMY_DEFINITIONS[enemy.type];
+  const enemyFeetY = enemy.y + definition.heightPx - definition.groundOverlapPx;
   return getFigureHitboxes(
     enemy.x,
     enemy.y,
     definition.widthPx,
     definition.heightPx,
-    groundY,
+    enemyFeetY,
     definition.hitboxRatios,
   );
 }
