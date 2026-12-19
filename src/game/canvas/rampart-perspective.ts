@@ -22,7 +22,7 @@ export const RAMPART_PERSPECTIVE_CONFIG = {
   /** Fractional inset from `outerEdgeX` into the walkway so archers stand behind the parapet. */
   walkwayArcherInsetRatio: 0.42,
   /** Height of the outer stone breastwork (parapet) above the walkway deck at foreground scale. */
-  nearParapetHeightPx: 30,
+  nearParapetHeightPx: 56,
   /** Height of each stone merlon above the breastwork at foreground scale. */
   nearMerlonHeightPx: 22,
   /** Normalized depth span along the outer curtain wall occupied by the wooden gate doors. */

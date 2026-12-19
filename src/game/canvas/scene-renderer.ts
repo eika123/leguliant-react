@@ -208,6 +208,464 @@ function drawWallTorch(
   ctx.restore();
 }
 
+/** Draws a lush ancient elven tree with glowing golden lights shining inside its branches. */
+function drawGiantElvenTree(
+  ctx: CanvasRenderingContext2D,
+  horizonY: number,
+  elapsedTimeSec: number,
+  anchorX = 230,
+  scale = 0.68,
+  trunkBaseY = horizonY + 115,
+): void {
+  const trunkBaseX = 215;
+
+  ctx.save();
+  ctx.translate(anchorX, trunkBaseY);
+  ctx.scale(scale, scale);
+  ctx.translate(-trunkBaseX, -trunkBaseY);
+
+  // Soft warm ambient halo emanating from the enchanted canopy
+  const canopyGlow = ctx.createRadialGradient(
+    trunkBaseX + 30,
+    92,
+    24,
+    trunkBaseX + 30,
+    92,
+    270,
+  );
+  canopyGlow.addColorStop(0, "rgba(253, 224, 71, 0.16)");
+  canopyGlow.addColorStop(0.5, "rgba(74, 222, 128, 0.06)");
+  canopyGlow.addColorStop(1, "rgba(253, 224, 71, 0)");
+  ctx.fillStyle = canopyGlow;
+  ctx.fillRect(0, 0, 560, horizonY + 120);
+
+  // Massive gnarled oak-grey bark trunk rising behind the fortress wall
+  const trunkGradient = ctx.createLinearGradient(
+    trunkBaseX - 42,
+    0,
+    trunkBaseX + 42,
+    0,
+  );
+  trunkGradient.addColorStop(0, "#4a443c");
+  trunkGradient.addColorStop(0.55, "#6b6358");
+  trunkGradient.addColorStop(1, "#332f29");
+  ctx.fillStyle = trunkGradient;
+  ctx.beginPath();
+  ctx.moveTo(trunkBaseX - 44, trunkBaseY);
+  ctx.quadraticCurveTo(trunkBaseX - 30, 170, trunkBaseX - 28, 118);
+  ctx.quadraticCurveTo(trunkBaseX - 90, 92, trunkBaseX - 185, 68);
+  ctx.lineTo(trunkBaseX - 172, 52);
+  ctx.quadraticCurveTo(trunkBaseX - 74, 76, trunkBaseX - 14, 96);
+  ctx.quadraticCurveTo(trunkBaseX - 8, 56, trunkBaseX + 18, 22);
+  ctx.lineTo(trunkBaseX + 34, 30);
+  ctx.quadraticCurveTo(trunkBaseX + 18, 66, trunkBaseX + 26, 98);
+  ctx.quadraticCurveTo(trunkBaseX + 112, 72, trunkBaseX + 225, 48);
+  ctx.lineTo(trunkBaseX + 228, 66);
+  ctx.quadraticCurveTo(trunkBaseX + 118, 92, trunkBaseX + 34, 124);
+  ctx.quadraticCurveTo(trunkBaseX + 36, 178, trunkBaseX + 48, trunkBaseY);
+  ctx.closePath();
+  ctx.fill();
+
+  // Subtle vertical oak bark ridges & fissures
+  ctx.strokeStyle = "rgba(38, 33, 27, 0.45)";
+  ctx.lineWidth = 2;
+  for (const offsetX of [-24, -10, 6, 20, 32]) {
+    ctx.beginPath();
+    ctx.moveTo(trunkBaseX + offsetX, trunkBaseY - 10);
+    ctx.quadraticCurveTo(
+      trunkBaseX + offsetX * 0.72 + (offsetX > 0 ? 4 : -4),
+      trunkBaseY * 0.62,
+      trunkBaseX + offsetX * 0.55,
+      118,
+    );
+    ctx.stroke();
+  }
+
+  // Layered sage/emerald canopy clusters
+  const canopyClusters: readonly [number, number, number, number, string][] = [
+    [60, 74, 96, 46, "#14261e"],
+    [168, 42, 118, 54, "#162d22"],
+    [298, 52, 126, 52, "#14261e"],
+    [418, 72, 102, 42, "#13231b"],
+    [118, 86, 86, 38, "#1e3a2b"],
+    [232, 68, 112, 46, "#214231"],
+    [352, 78, 94, 38, "#1a3527"],
+    [206, 98, 78, 30, "#264d38"],
+    [310, 102, 72, 28, "#224633"],
+  ];
+  for (const [cx, cy, rx, ry, color] of canopyClusters) {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Warm golden elven lights twinkling through the branches
+  const treeLights: readonly [number, number, number, number][] = [
+    [76, 82, 4.2, 0.3],
+    [122, 62, 5.0, 1.4],
+    [164, 96, 4.5, 2.5],
+    [194, 54, 5.4, 0.8],
+    [228, 84, 6.0, 3.1],
+    [256, 48, 4.4, 4.0],
+    [282, 92, 5.2, 1.9],
+    [318, 66, 4.8, 2.8],
+    [354, 94, 4.2, 0.5],
+    [388, 72, 3.8, 3.7],
+    [426, 82, 3.4, 1.1],
+    [146, 112, 3.6, 4.4],
+    [244, 114, 4.0, 2.1],
+    [332, 112, 3.4, 0.9],
+  ];
+  for (const [lx, ly, radiusPx, phase] of treeLights) {
+    const twinkle = 0.7 + 0.3 * Math.sin(elapsedTimeSec * 2.4 + phase);
+    const haloRadiusPx = radiusPx * 5.2 * twinkle;
+    const lightGlow = ctx.createRadialGradient(lx, ly, 0, lx, ly, haloRadiusPx);
+    lightGlow.addColorStop(0, "rgba(254, 249, 195, 0.95)");
+    lightGlow.addColorStop(0.28, "rgba(250, 204, 21, 0.55)");
+    lightGlow.addColorStop(1, "rgba(250, 204, 21, 0)");
+    ctx.fillStyle = lightGlow;
+    ctx.beginPath();
+    ctx.arc(lx, ly, haloRadiusPx, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#fef9c3";
+    ctx.beginPath();
+    ctx.arc(lx, ly, radiusPx * 0.58 * twinkle, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+/** Draws layered painterly distant woodland silhouettes across the horizon behind the battlefield. */
+function drawForestTreeline(
+  ctx: CanvasRenderingContext2D,
+  canvasWidthPx: number,
+  horizonY: number,
+): void {
+  ctx.save();
+  // Far misty rolling treeline hugging the foot of the mountains (soft rounded crowns)
+  ctx.fillStyle = "#162620";
+  for (let x = 210; x < canvasWidthPx + 60; x += 34) {
+    const heightPx = 22 + ((x * 13) % 20);
+    const radiusX = 24 + ((x * 7) % 14);
+    ctx.beginPath();
+    ctx.ellipse(x, horizonY + 12, radiusX, heightPx, 0, Math.PI, 0);
+    ctx.fill();
+  }
+
+  // Mid-ground denser organic evergreen & broadleaf woodland clusters behind the siege road
+  for (let x = 430; x < canvasWidthPx + 60; x += 48) {
+    const seed = (x * 17) % 29;
+    const treeHeightPx = 54 + seed * 1.4;
+    const baseY = horizonY + 52 + ((x * 11) % 34);
+    const radiusX = 24 + (seed % 12);
+
+    // Subtle dark trunk
+    ctx.fillStyle = "#261f1a";
+    ctx.fillRect(x - 3, baseY - 12, 6, 14);
+
+    // Soft overlapping canopy lobes instead of rigid sharp-tipped cones
+    const darkShade = seed % 2 === 0 ? "#162b21" : "#1a3126";
+    const midShade = seed % 2 === 0 ? "#1e382b" : "#224031";
+    ctx.fillStyle = darkShade;
+    ctx.beginPath();
+    ctx.ellipse(
+      x - radiusX * 0.42,
+      baseY - treeHeightPx * 0.34,
+      radiusX * 0.72,
+      treeHeightPx * 0.34,
+      -0.12,
+      0,
+      Math.PI * 2,
+    );
+    ctx.ellipse(
+      x + radiusX * 0.44,
+      baseY - treeHeightPx * 0.32,
+      radiusX * 0.68,
+      treeHeightPx * 0.32,
+      0.12,
+      0,
+      Math.PI * 2,
+    );
+    ctx.fill();
+
+    ctx.fillStyle = midShade;
+    ctx.beginPath();
+    ctx.ellipse(
+      x,
+      baseY - treeHeightPx * 0.56,
+      radiusX * 0.66,
+      treeHeightPx * 0.42,
+      0,
+      0,
+      Math.PI * 2,
+    );
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+let cachedStoneGrainPattern: CanvasPattern | null = null;
+
+/** Generates and caches a fine matte stone grain pattern on an offscreen canvas. */
+function getStoneGrainPattern(
+  ctx: CanvasRenderingContext2D,
+): CanvasPattern | null {
+  if (cachedStoneGrainPattern) return cachedStoneGrainPattern;
+  if (typeof document === "undefined") return null;
+
+  const sizePx = 96;
+  const tile = document.createElement("canvas");
+  tile.width = sizePx;
+  tile.height = sizePx;
+  const tileCtx = tile.getContext("2d");
+  if (!tileCtx) return null;
+
+  // Deterministic pseudo-random mineral speckles and faint horizontal sediment grit
+  let seed = 1337;
+  const nextRand = () => {
+    seed = (seed * 16807) % 2147483647;
+    return (seed - 1) / 2147483646;
+  };
+
+  for (let i = 0; i < 620; i++) {
+    const x = Math.floor(nextRand() * sizePx);
+    const y = Math.floor(nextRand() * sizePx);
+    const isLight = nextRand() > 0.56;
+    const alpha = 0.04 + nextRand() * 0.1;
+    tileCtx.fillStyle = isLight
+      ? `rgba(195, 198, 192, ${alpha.toFixed(3)})`
+      : `rgba(10, 12, 11, ${(alpha * 1.45).toFixed(3)})`;
+    const dotSize = nextRand() > 0.78 ? 2 : 1;
+    tileCtx.fillRect(x, y, dotSize, dotSize);
+  }
+
+  for (let row = 0; row < 28; row++) {
+    const y = Math.floor(nextRand() * sizePx);
+    const x = Math.floor(nextRand() * sizePx);
+    const len = 8 + Math.floor(nextRand() * 20);
+    tileCtx.fillStyle =
+      row % 2 === 0 ? "rgba(8, 10, 10, 0.08)" : "rgba(180, 182, 174, 0.05)";
+    tileCtx.fillRect(x, y, len, 1);
+  }
+
+  cachedStoneGrainPattern = ctx.createPattern(tile, "repeat");
+  return cachedStoneGrainPattern;
+}
+
+/** Paints irregular weathered stone blocks, matte mineral grain texture, moss, and faint rain stains. */
+function drawWallWeathering(
+  ctx: CanvasRenderingContext2D,
+  groundY: number,
+): void {
+  ctx.save();
+
+  // 1. Irregular ashlar stone blocks with visibly varied dark matte tones
+  const rowBounds = [0, 0.12, 0.25, 0.36, 0.49, 0.61, 0.75, 0.87, 1.0];
+  const blockColors = [
+    "#3a3d3b", // weathered charcoal
+    "#474a47", // matte ash grey
+    "#2f3331", // deep soot slate
+    "#44433d", // warm umber limestone
+    "#373d38", // damp moss-grey
+    "#4e504c", // pale worn stone
+    "#333635", // dark basalt grey
+  ] as const;
+
+  let blockSeed = 42;
+  const nextRand = () => {
+    blockSeed = (blockSeed * 48271) % 2147483647;
+    return (blockSeed - 1) / 2147483646;
+  };
+
+  for (let row = 0; row < rowBounds.length - 1; row++) {
+    const h0 = rowBounds[row]!;
+    const h1 = rowBounds[row + 1]!;
+    let cursorT = 0;
+
+    while (cursorT < 1) {
+      const spanT = 0.055 + nextRand() * 0.095;
+      const nextT = Math.min(1, cursorT + spanT);
+      const color =
+        blockColors[Math.floor(nextRand() * blockColors.length)]!;
+
+      const p0 = projectGateFacePoint(cursorT, h1, groundY);
+      const p1 = projectGateFacePoint(nextT, h1, groundY);
+      const p2 = projectGateFacePoint(nextT, h0, groundY);
+      const p3 = projectGateFacePoint(cursorT, h0, groundY);
+
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(p0.x, p0.y);
+      ctx.lineTo(p1.x, p1.y);
+      ctx.lineTo(p2.x, p2.y);
+      ctx.lineTo(p3.x, p3.y);
+      ctx.closePath();
+      ctx.fill();
+
+      // Faint irregular stone joint (no heavy wireframe grid)
+      ctx.strokeStyle = "rgba(14, 16, 15, 0.22)";
+      ctx.lineWidth = 0.85;
+      ctx.stroke();
+
+      cursorT = nextT;
+    }
+  }
+
+  // 2. Fine procedural matte stone grain texture across the outer curtain wall
+  const near = projectRampartDepth(0, groundY);
+  const far = projectRampartDepth(1, groundY);
+  const stoneGrain = getStoneGrainPattern(ctx);
+  if (stoneGrain) {
+    ctx.fillStyle = stoneGrain;
+    ctx.beginPath();
+    ctx.moveTo(near.outerEdgeX, near.deckY);
+    ctx.lineTo(far.outerEdgeX, far.deckY);
+    ctx.lineTo(far.outerEdgeX, far.baseY + 4);
+    ctx.lineTo(near.outerEdgeX, near.baseY + 6);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // 3. Soft chalky mottling & darkening washes for organic age
+  for (let i = 0; i < 16; i++) {
+    const depthT = 0.04 + ((i * 0.17) % 0.92);
+    const heightRatio = 0.1 + ((i * 0.23) % 0.8);
+    const scale = projectRampartDepth(depthT, groundY).scale;
+    const p = projectGateFacePoint(depthT, heightRatio, groundY);
+    const radiusX = (26 + (i % 5) * 8) * scale;
+    const radiusY = (16 + (i % 4) * 5) * scale;
+    const wash = ctx.createRadialGradient(p.x, p.y, 1, p.x, p.y, radiusX);
+    if (i % 3 === 0) {
+      wash.addColorStop(0, "rgba(16, 18, 17, 0.26)");
+      wash.addColorStop(1, "rgba(16, 18, 17, 0)");
+    } else if (i % 3 === 1) {
+      wash.addColorStop(0, "rgba(148, 152, 144, 0.1)");
+      wash.addColorStop(1, "rgba(148, 152, 144, 0)");
+    } else {
+      wash.addColorStop(0, "rgba(48, 68, 44, 0.2)");
+      wash.addColorStop(1, "rgba(48, 68, 44, 0)");
+    }
+    ctx.fillStyle = wash;
+    ctx.beginPath();
+    ctx.ellipse(p.x, p.y, radiusX, radiusY, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // 4. Soft rain-streak grime running faintly downward from the parapet overhang
+  const streakDepths = [0.04, 0.14, 0.24, 0.34, 0.46, 0.58, 0.72, 0.85];
+  for (const depthT of streakDepths) {
+    const scale = projectRampartDepth(depthT, groundY).scale;
+    const topP = projectGateFacePoint(depthT, 0.99, groundY);
+    const botP = projectGateFacePoint(
+      depthT,
+      0.5 - ((depthT * 17) % 0.22),
+      groundY,
+    );
+    const streakGradient = ctx.createLinearGradient(
+      topP.x,
+      topP.y,
+      botP.x,
+      botP.y,
+    );
+    streakGradient.addColorStop(0, "rgba(14, 18, 16, 0.34)");
+    streakGradient.addColorStop(1, "rgba(14, 18, 16, 0)");
+    ctx.fillStyle = streakGradient;
+    ctx.fillRect(
+      topP.x - 6 * scale,
+      topP.y,
+      13 * scale,
+      Math.max(8, botP.y - topP.y),
+    );
+  }
+
+  // 5. Damp moss & lichen patches hugging the lower wall and upper shadow edge
+  const mossPatches: readonly { depthT: number; heightRatio: number; rx: number; ry: number }[] = [
+    { depthT: 0.03, heightRatio: 0.07, rx: 16, ry: 8 },
+    { depthT: 0.33, heightRatio: 0.05, rx: 20, ry: 9 },
+    { depthT: 0.44, heightRatio: 0.11, rx: 16, ry: 8 },
+    { depthT: 0.56, heightRatio: 0.06, rx: 22, ry: 9 },
+    { depthT: 0.7, heightRatio: 0.09, rx: 18, ry: 7 },
+    { depthT: 0.84, heightRatio: 0.07, rx: 16, ry: 7 },
+    { depthT: 0.18, heightRatio: 0.89, rx: 14, ry: 6 },
+    { depthT: 0.62, heightRatio: 0.9, rx: 15, ry: 6 },
+  ];
+  for (const patch of mossPatches) {
+    const scale = projectRampartDepth(patch.depthT, groundY).scale;
+    const p = projectGateFacePoint(patch.depthT, patch.heightRatio, groundY);
+    ctx.fillStyle = "rgba(46, 68, 44, 0.34)";
+    ctx.beginPath();
+    ctx.ellipse(p.x, p.y, patch.rx * scale, patch.ry * scale, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.restore();
+}
+
+/** Draws cascading green elven vines draped over the matte stone rampart, gate, and bastion. */
+function drawElvenVines(ctx: CanvasRenderingContext2D, groundY: number): void {
+  const vinePaths: readonly { startT: number; lengthRatio: number; sway: number }[] = [
+    { startT: 0.03, lengthRatio: 0.46, sway: 5 },
+    { startT: 0.09, lengthRatio: 0.34, sway: -4 },
+    { startT: 0.27, lengthRatio: 0.54, sway: 6 },
+    { startT: 0.36, lengthRatio: 0.62, sway: -5 },
+    { startT: 0.49, lengthRatio: 0.42, sway: 4 },
+    { startT: 0.62, lengthRatio: 0.58, sway: -4 },
+    { startT: 0.76, lengthRatio: 0.48, sway: 3 },
+    { startT: 0.88, lengthRatio: 0.52, sway: -3 },
+  ];
+
+  ctx.save();
+  for (const vine of vinePaths) {
+    const scale = projectRampartDepth(vine.startT, groundY).scale;
+    const topP = projectGateFacePoint(vine.startT, 0.98, groundY);
+    const midP = projectGateFacePoint(
+      vine.startT,
+      0.98 - vine.lengthRatio * 0.5,
+      groundY,
+    );
+    const endP = projectGateFacePoint(
+      vine.startT,
+      Math.max(0.08, 0.98 - vine.lengthRatio),
+      groundY,
+    );
+
+    ctx.strokeStyle = "#2f5737";
+    ctx.lineWidth = Math.max(1.2, 2.2 * scale);
+    ctx.beginPath();
+    ctx.moveTo(topP.x, topP.y);
+    ctx.quadraticCurveTo(midP.x + vine.sway * scale, midP.y, endP.x, endP.y);
+    ctx.stroke();
+
+    // Small leaf clusters along each cascading tendril
+    const leafCount = 7;
+    for (let i = 0; i < leafCount; i++) {
+      const t = i / (leafCount - 1);
+      const lx =
+        (1 - t) * (1 - t) * topP.x +
+        2 * (1 - t) * t * (midP.x + vine.sway * scale) +
+        t * t * endP.x;
+      const ly =
+        (1 - t) * (1 - t) * topP.y + 2 * (1 - t) * t * midP.y + t * t * endP.y;
+      const side = i % 2 === 0 ? 1 : -1;
+      ctx.fillStyle = i % 3 === 0 ? "#4d7c4f" : "#3a6640";
+      ctx.beginPath();
+      ctx.ellipse(
+        lx + side * 4 * scale,
+        ly,
+        5 * scale,
+        2.8 * scale,
+        side * 0.45,
+        0,
+        Math.PI * 2,
+      );
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
 /**
  * Draws the twilight sky, distant mountain ridge, receding 2.5D battlefield ground,
  * and perspective cobblestone siege road approaching the foreground fortress gate.
@@ -217,6 +675,7 @@ export function drawRampartBackdrop(
   canvasWidthPx: number,
   canvasHeightPx: number,
   groundY: number,
+  elapsedTimeSec = 0,
 ): void {
   const { horizonY } = RAMPART_PERSPECTIVE_CONFIG;
 
@@ -275,13 +734,17 @@ export function drawRampartBackdrop(
   ctx.closePath();
   ctx.fill();
 
-  // 3. Sweeping 2.5D battlefield ground from horizon down to the bottom edge
+  // 3. Sweeping 2.5D forest battlefield ground from horizon down to the bottom edge
   const fieldGradient = ctx.createLinearGradient(0, horizonY, 0, canvasHeightPx);
   fieldGradient.addColorStop(0, "#243129");
   fieldGradient.addColorStop(0.55, SCENE_STYLE_CONFIG.groundColor);
-  fieldGradient.addColorStop(1, "#0f172a");
+  fieldGradient.addColorStop(1, "#0f1914");
   ctx.fillStyle = fieldGradient;
   ctx.fillRect(0, horizonY, canvasWidthPx, canvasHeightPx - horizonY);
+
+  // Forest treeline along the horizon + smaller outer elven tree in its original spot
+  drawForestTreeline(ctx, canvasWidthPx, horizonY);
+  drawGiantElvenTree(ctx, horizonY, elapsedTimeSec, 232, 0.68, horizonY + 115);
 
   // Subtle horizon atmospheric mist seam
   const mistGradient = ctx.createLinearGradient(
@@ -390,8 +853,8 @@ function drawBentRearWall(
     backBendEndX,
     endTopY,
   );
-  rearWallGradient.addColorStop(0, "#334155");
-  rearWallGradient.addColorStop(1, "#1e293b");
+  rearWallGradient.addColorStop(0, "#3b3e3d");
+  rearWallGradient.addColorStop(1, "#232625");
   ctx.fillStyle = rearWallGradient;
   ctx.beginPath();
   ctx.moveTo(startTopX, startTopY);
@@ -400,13 +863,13 @@ function drawBentRearWall(
   ctx.lineTo(startTopX, startBaseY);
   ctx.closePath();
   ctx.fill();
-  ctx.strokeStyle = "rgba(15, 23, 42, 0.7)";
-  ctx.lineWidth = 1.25;
+  ctx.strokeStyle = "rgba(20, 24, 24, 0.25)";
+  ctx.lineWidth = 1;
   ctx.stroke();
 
-  // Horizontal receding masonry hints along the rear bend wall
-  ctx.strokeStyle = "rgba(15, 23, 42, 0.45)";
-  ctx.lineWidth = 1;
+  // Subtle horizontal receding masonry hints along the rear bend wall
+  ctx.strokeStyle = "rgba(20, 24, 24, 0.14)";
+  ctx.lineWidth = 0.85;
   for (let row = 1; row <= 4; row++) {
     const t = row / 5;
     ctx.beginPath();
@@ -478,24 +941,25 @@ function drawBastionTower(
   const towerBottomY = bastion.baseY + 6;
 
   ctx.save();
-  // Cylindrical shaded stone tower shaft
+  // Cylindrical dark matte stone tower shaft
   const towerGradient = ctx.createLinearGradient(
     towerLeftX,
     towerTopY,
     towerLeftX + towerWidthPx,
     towerTopY,
   );
-  towerGradient.addColorStop(0, "#64748b");
-  towerGradient.addColorStop(0.55, "#475569");
-  towerGradient.addColorStop(1, "#1e293b");
+  towerGradient.addColorStop(0, "#4c4f4d");
+  towerGradient.addColorStop(0.55, "#373a39");
+  towerGradient.addColorStop(1, "#242726");
   ctx.fillStyle = towerGradient;
   ctx.fillRect(towerLeftX, towerTopY, towerWidthPx, towerBottomY - towerTopY);
   ctx.strokeStyle = "#0f172a";
   ctx.lineWidth = 1.5;
   ctx.strokeRect(towerLeftX, towerTopY, towerWidthPx, towerBottomY - towerTopY);
 
-  // Masonry bands & dark arrow slits
-  ctx.strokeStyle = "rgba(15, 23, 42, 0.55)";
+  // Subtle masonry bands & dark arrow slits
+  ctx.strokeStyle = "rgba(20, 24, 24, 0.16)";
+  ctx.lineWidth = 0.9;
   for (let bandY = towerTopY + 18; bandY < towerBottomY; bandY += 18) {
     ctx.beginPath();
     ctx.moveTo(towerLeftX, bandY);
@@ -507,17 +971,29 @@ function drawBastionTower(
     ctx.fillRect(towerLeftX + slitOffsetX, towerTopY + 34, 4, 18);
   }
 
-  // Flared stone crown / battlements
+  // Flared matte stone crown / battlements (softened corners & grain)
   const crownLeftX = towerLeftX - 7;
   const crownWidthPx = towerWidthPx + 14;
-  ctx.fillStyle = "#64748b";
-  ctx.fillRect(crownLeftX, towerTopY - 12, crownWidthPx, 14);
-  ctx.strokeRect(crownLeftX, towerTopY - 12, crownWidthPx, 14);
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = "rgba(14, 16, 15, 0.22)";
+  ctx.lineWidth = 1;
+  const towerGrain = getStoneGrainPattern(ctx);
+  if (towerGrain) {
+    ctx.fillStyle = towerGrain;
+    ctx.fillRect(towerLeftX, towerTopY, towerWidthPx, towerBottomY - towerTopY);
+  }
+  ctx.fillStyle = "#484b49";
+  ctx.beginPath();
+  ctx.roundRect(crownLeftX, towerTopY - 12, crownWidthPx, 14, 3);
+  ctx.fill();
+  ctx.stroke();
 
   for (let mx = crownLeftX; mx + 12 <= crownLeftX + crownWidthPx; mx += 22) {
-    ctx.fillStyle = "#475569";
-    ctx.fillRect(mx, towerTopY - 24, 13, 12);
-    ctx.strokeRect(mx, towerTopY - 24, 13, 12);
+    ctx.fillStyle = "#3a3d3b";
+    ctx.beginPath();
+    ctx.roundRect(mx, towerTopY - 24, 13, 12, 2);
+    ctx.fill();
+    ctx.stroke();
   }
 
   // Tall fluttering banner atop the bastion
@@ -565,16 +1041,16 @@ function drawMainCurtainWallAndGate(
   ctx.stroke();
   ctx.setLineDash([]);
 
-  // Outer right-facing curtain wall polygon
+  // Outer right-facing dark matte limestone curtain wall polygon
   const outerWallGradient = ctx.createLinearGradient(
     near.outerEdgeX,
     near.deckY,
     far.outerEdgeX,
     far.deckY,
   );
-  outerWallGradient.addColorStop(0, "#475569");
-  outerWallGradient.addColorStop(0.55, "#334155");
-  outerWallGradient.addColorStop(1, "#1e293b");
+  outerWallGradient.addColorStop(0, "#414443");
+  outerWallGradient.addColorStop(0.55, "#343736");
+  outerWallGradient.addColorStop(1, "#262827");
   ctx.fillStyle = outerWallGradient;
   ctx.beginPath();
   ctx.moveTo(near.outerEdgeX, near.deckY);
@@ -583,35 +1059,12 @@ function drawMainCurtainWallAndGate(
   ctx.lineTo(near.outerEdgeX, near.baseY + 6);
   ctx.closePath();
   ctx.fill();
-  ctx.strokeStyle = SCENE_STYLE_CONFIG.wallMortarColor;
-  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = "rgba(18, 20, 19, 0.42)";
+  ctx.lineWidth = 1.2;
   ctx.stroke();
 
-  // Projective masonry horizontal courses converging toward the vanishing point
-  ctx.strokeStyle = "rgba(15, 23, 42, 0.62)";
-  ctx.lineWidth = 1.1;
-  const masonryRowCount = 9;
-  for (let row = 1; row < masonryRowCount; row++) {
-    const heightRatio = row / masonryRowCount;
-    const pNear = projectGateFacePoint(0, heightRatio, groundY);
-    const pFar = projectGateFacePoint(1, heightRatio, groundY);
-    ctx.beginPath();
-    ctx.moveTo(pNear.x, pNear.y);
-    ctx.lineTo(pFar.x, pFar.y);
-    ctx.stroke();
-  }
-
-  // Vertical stone seams spaced equally in physical Z (automatically tightening with distance)
-  const blockCount = 12;
-  for (let i = 1; i < blockCount; i++) {
-    const depthT = i / blockCount;
-    const topP = projectGateFacePoint(depthT, 1, groundY);
-    const baseP = projectGateFacePoint(depthT, 0, groundY);
-    ctx.beginPath();
-    ctx.moveTo(topP.x, topP.y);
-    ctx.lineTo(baseP.x, baseP.y);
-    ctx.stroke();
-  }
+  // Paint irregular varied stone blocks, matte grain texture, moss, and mottling UNDER the gate & buttresses
+  drawWallWeathering(ctx, groundY);
 
   // Projecting stone buttresses along the receding curtain wall
   for (const depthT of BUTTRESS_DEPTHS) {
@@ -794,9 +1247,9 @@ function drawMainCurtainWallAndGate(
     wingEndX,
     frontBendTopY,
   );
-  wingGradient.addColorStop(0, "#475569");
-  wingGradient.addColorStop(0.55, "#334155");
-  wingGradient.addColorStop(1, "#1e293b");
+  wingGradient.addColorStop(0, "#414443");
+  wingGradient.addColorStop(0.55, "#333635");
+  wingGradient.addColorStop(1, "#242625");
   ctx.fillStyle = wingGradient;
   ctx.beginPath();
   ctx.moveTo(wingEndX, frontBendTopY);
@@ -815,13 +1268,20 @@ function drawMainCurtainWallAndGate(
   );
   ctx.closePath();
   ctx.fill();
+
+  // Matte procedural stone grain across the foreground wing wall
+  const wingGrain = getStoneGrainPattern(ctx);
+  if (wingGrain) {
+    ctx.fillStyle = wingGrain;
+    ctx.fill();
+  }
   ctx.strokeStyle = "#0f172a";
   ctx.lineWidth = 1.5;
   ctx.stroke();
 
-  // Masonry courses sweeping gently along the blunt wing wall off-screen
-  ctx.strokeStyle = "rgba(15, 23, 42, 0.58)";
-  ctx.lineWidth = 1.25;
+  // Soft masonry courses sweeping gently along the blunt wing wall off-screen
+  ctx.strokeStyle = "rgba(20, 24, 24, 0.16)";
+  ctx.lineWidth = 0.9;
   const wingRows = 8;
   for (let row = 1; row < wingRows; row++) {
     const t = row / wingRows;
@@ -835,10 +1295,10 @@ function drawMainCurtainWallAndGate(
     ctx.stroke();
   }
 
-  // Sunlit stone corner quoins anchoring the blunt bend between the wing wall and curtain wall
-  ctx.fillStyle = "#64748b";
+  // Softened stone corner quoins anchoring the blunt bend between the wing wall and curtain wall
+  ctx.fillStyle = "rgba(92, 95, 92, 0.42)";
   ctx.fillRect(near.outerEdgeX - 8, near.deckY, 8, near.baseY + 4 - near.deckY);
-  ctx.strokeStyle = "rgba(15, 23, 42, 0.6)";
+  ctx.strokeStyle = "rgba(18, 20, 19, 0.25)";
   for (let quoinY = near.deckY + 18; quoinY < near.baseY; quoinY += 22) {
     ctx.beginPath();
     ctx.moveTo(near.outerEdgeX - 8, quoinY);
@@ -846,9 +1306,9 @@ function drawMainCurtainWallAndGate(
     ctx.stroke();
   }
 
-  // Foreground coping cap along the top rim of the curved wing wall
-  ctx.strokeStyle = "#94a3b8";
-  ctx.lineWidth = 3;
+  // Muted weathered coping cap along the top rim of the curved wing wall
+  ctx.strokeStyle = "rgba(116, 120, 114, 0.48)";
+  ctx.lineWidth = 2.5;
   ctx.beginPath();
   ctx.moveTo(wingEndX, frontBendTopY);
   ctx.quadraticCurveTo(
@@ -858,6 +1318,17 @@ function drawMainCurtainWallAndGate(
     near.deckY,
   );
   ctx.stroke();
+
+  // Soft grass/earth ambient occlusion anchoring the wall base into the ground
+  const baseDepths = [0.02, 0.34, 0.46, 0.6, 0.74, 0.88];
+  for (const depthT of baseDepths) {
+    const scale = projectRampartDepth(depthT, groundY).scale;
+    const p = projectGateFacePoint(depthT, 0, groundY);
+    ctx.fillStyle = "rgba(38, 56, 36, 0.45)";
+    ctx.beginPath();
+    ctx.ellipse(p.x + 2 * scale, p.y + 3 * scale, 16 * scale, 6 * scale, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
   ctx.restore();
 }
 
@@ -877,9 +1348,9 @@ function drawWalkwayDeckAndTorches(
     far.outerEdgeX,
     far.deckY,
   );
-  deckGradient.addColorStop(0, "#64748b");
-  deckGradient.addColorStop(0.55, "#475569");
-  deckGradient.addColorStop(1, "#334155");
+  deckGradient.addColorStop(0, "#565957");
+  deckGradient.addColorStop(0.55, "#424544");
+  deckGradient.addColorStop(1, "#303332");
   ctx.fillStyle = deckGradient;
   ctx.beginPath();
   ctx.moveTo(near.innerEdgeX, near.deckY);
@@ -892,9 +1363,9 @@ function drawWalkwayDeckAndTorches(
   ctx.lineWidth = 1.5;
   ctx.stroke();
 
-  // Perspective flagstone cross-seams tightening with depth
-  ctx.strokeStyle = "rgba(15, 23, 42, 0.4)";
-  ctx.lineWidth = 1.1;
+  // Soft flagstone cross-seams tightening with depth
+  ctx.strokeStyle = "rgba(20, 24, 24, 0.13)";
+  ctx.lineWidth = 0.85;
   const seamCount = 16;
   for (let i = 1; i < seamCount; i++) {
     const slice = projectRampartDepth(i / seamCount, groundY);
@@ -944,9 +1415,13 @@ export function drawFortressRampartBack(
   gateDangerBufferPx: number,
   elapsedTimeSec: number,
 ): void {
+  const { horizonY } = RAMPART_PERSPECTIVE_CONFIG;
   drawBentRearWall(ctx, groundY, elapsedTimeSec);
+  // Great enchanted tree standing inside the courtyard behind the rampart wall.
+  drawGiantElvenTree(ctx, horizonY, elapsedTimeSec, 86, 0.94, horizonY + 198);
   drawBastionTower(ctx, groundY, elapsedTimeSec);
   drawMainCurtainWallAndGate(ctx, groundY, gateDangerBufferPx, elapsedTimeSec);
+  drawElvenVines(ctx, groundY);
   drawWalkwayDeckAndTorches(ctx, groundY, elapsedTimeSec);
 }
 
@@ -964,6 +1439,8 @@ export function drawFortressParapetFront(
   const far = projectRampartDepth(1, groundY);
 
   ctx.save();
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
   // Continuous waist-high stone breastwork along the outer edge
   const breastworkGradient = ctx.createLinearGradient(
     near.outerEdgeX,
@@ -971,8 +1448,8 @@ export function drawFortressParapetFront(
     far.outerEdgeX,
     far.deckY,
   );
-  breastworkGradient.addColorStop(0, "#64748b");
-  breastworkGradient.addColorStop(1, "#334155");
+  breastworkGradient.addColorStop(0, "#4d504e");
+  breastworkGradient.addColorStop(1, "#313433");
   ctx.fillStyle = breastworkGradient;
   ctx.beginPath();
   ctx.moveTo(near.outerEdgeX, near.deckY);
@@ -981,38 +1458,74 @@ export function drawFortressParapetFront(
   ctx.lineTo(near.outerEdgeX, near.deckY - nearParapetHeightPx * near.scale);
   ctx.closePath();
   ctx.fill();
-  ctx.strokeStyle = "#0f172a";
-  ctx.lineWidth = 1.5;
+
+  const stoneGrain = getStoneGrainPattern(ctx);
+  if (stoneGrain) {
+    ctx.fillStyle = stoneGrain;
+    ctx.fill();
+  }
+  ctx.strokeStyle = "rgba(18, 20, 19, 0.16)";
+  ctx.lineWidth = 1;
   ctx.stroke();
 
-  // Perspective 3D merlons ordered far-to-near so nearer blocks overlap cleanly
+  // Rounded coping roll along the breastwork top rim
+  ctx.strokeStyle = "rgba(112, 116, 110, 0.34)";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(near.outerEdgeX, near.deckY - nearParapetHeightPx * near.scale);
+  ctx.lineTo(far.outerEdgeX, far.deckY - nearParapetHeightPx * far.scale);
+  ctx.stroke();
+
+  // Perspective weathered 3D merlons ordered far-to-near with sculpted rounded crowns
+  ctx.strokeStyle = "rgba(18, 20, 19, 0.16)";
+  ctx.lineWidth = 1;
   for (let i = MERLON_DEPTH_SPANS.length - 1; i >= 0; i--) {
     const [startT, endT] = MERLON_DEPTH_SPANS[i]!;
     const s0 = projectRampartDepth(startT, groundY);
     const s1 = projectRampartDepth(endT, groundY);
     const baseTopY0 = s0.deckY - nearParapetHeightPx * s0.scale;
     const baseTopY1 = s1.deckY - nearParapetHeightPx * s1.scale;
-    const merlonTopY0 = baseTopY0 - nearMerlonHeightPx * s0.scale;
-    const merlonTopY1 = baseTopY1 - nearMerlonHeightPx * s1.scale;
+    const shoulderY0 = baseTopY0 - nearMerlonHeightPx * 0.72 * s0.scale;
+    const shoulderY1 = baseTopY1 - nearMerlonHeightPx * 0.72 * s1.scale;
     const thicknessPx0 = 12 * s0.scale;
     const thicknessPx1 = 12 * s1.scale;
+    const midOuterX = (s0.outerEdgeX + s1.outerEdgeX) / 2;
+    const midCrownY =
+      (baseTopY0 - nearMerlonHeightPx * s0.scale +
+        (baseTopY1 - nearMerlonHeightPx * s1.scale)) /
+        2 -
+      6.5 * s0.scale;
 
-    // Top horizontal cap of the merlon
-    ctx.fillStyle = "#94a3b8";
+    // Top weathered stone cap of the merlon
+    ctx.fillStyle = "#565957";
     ctx.beginPath();
-    ctx.moveTo(s0.outerEdgeX, merlonTopY0);
-    ctx.lineTo(s1.outerEdgeX, merlonTopY1);
-    ctx.lineTo(s1.outerEdgeX - thicknessPx1, merlonTopY1);
-    ctx.lineTo(s0.outerEdgeX - thicknessPx0, merlonTopY0);
+    ctx.moveTo(s0.outerEdgeX, shoulderY0);
+    ctx.quadraticCurveTo(midOuterX, midCrownY, s1.outerEdgeX, shoulderY1);
+    ctx.lineTo(s1.outerEdgeX - thicknessPx1, shoulderY1);
+    ctx.quadraticCurveTo(
+      midOuterX - (thicknessPx0 + thicknessPx1) * 0.5,
+      midCrownY,
+      s0.outerEdgeX - thicknessPx0,
+      shoulderY0,
+    );
     ctx.closePath();
     ctx.fill();
+    if (stoneGrain) {
+      ctx.fillStyle = stoneGrain;
+      ctx.fill();
+    }
     ctx.stroke();
 
-    // Near-facing shaded thickness cap
-    ctx.fillStyle = "#334155";
+    // Near-facing shaded thickness bevel
+    ctx.fillStyle = "#2b2e2d";
     ctx.beginPath();
-    ctx.moveTo(s0.outerEdgeX - thicknessPx0, merlonTopY0);
-    ctx.lineTo(s0.outerEdgeX, merlonTopY0);
+    ctx.moveTo(s0.outerEdgeX - thicknessPx0, shoulderY0);
+    ctx.quadraticCurveTo(
+      s0.outerEdgeX - thicknessPx0 * 0.5,
+      shoulderY0 - 3 * s0.scale,
+      s0.outerEdgeX,
+      shoulderY0,
+    );
     ctx.lineTo(s0.outerEdgeX, baseTopY0);
     ctx.lineTo(s0.outerEdgeX - thicknessPx0, baseTopY0);
     ctx.closePath();
@@ -1020,15 +1533,119 @@ export function drawFortressParapetFront(
     ctx.stroke();
 
     // Outer right-facing merlon stone face
-    ctx.fillStyle = "#475569";
+    ctx.fillStyle = i % 2 === 0 ? "#3f4240" : "#373a38";
     ctx.beginPath();
     ctx.moveTo(s0.outerEdgeX, baseTopY0);
     ctx.lineTo(s1.outerEdgeX, baseTopY1);
-    ctx.lineTo(s1.outerEdgeX, merlonTopY1);
-    ctx.lineTo(s0.outerEdgeX, merlonTopY0);
+    ctx.lineTo(s1.outerEdgeX, shoulderY1);
+    ctx.quadraticCurveTo(midOuterX, midCrownY, s0.outerEdgeX, shoulderY0);
     ctx.closePath();
     ctx.fill();
+    if (stoneGrain) {
+      ctx.fillStyle = stoneGrain;
+      ctx.fill();
+    }
     ctx.stroke();
+  }
+
+  // Matching breastwork & rounded merlons wrapping along the near foreground wing wall facing the screen
+  const wingEndX = -60;
+  const wingControlX = near.outerEdgeX * 0.55;
+  const frontWingDeckEndY = near.deckY + 8;
+  const frontWingDeckControlY = near.deckY + 2;
+  const frontBreastworkGradient = ctx.createLinearGradient(
+    near.outerEdgeX,
+    near.deckY,
+    wingEndX,
+    frontWingDeckEndY,
+  );
+  frontBreastworkGradient.addColorStop(0, "#4d504e");
+  frontBreastworkGradient.addColorStop(0.55, "#3f4240");
+  frontBreastworkGradient.addColorStop(1, "#2f3231");
+
+  ctx.fillStyle = frontBreastworkGradient;
+  ctx.beginPath();
+  ctx.moveTo(wingEndX, frontWingDeckEndY);
+  ctx.quadraticCurveTo(
+    wingControlX,
+    frontWingDeckControlY,
+    near.outerEdgeX,
+    near.deckY,
+  );
+  ctx.lineTo(near.outerEdgeX, near.deckY - nearParapetHeightPx * near.scale);
+  ctx.quadraticCurveTo(
+    wingControlX,
+    frontWingDeckControlY - nearParapetHeightPx * near.scale,
+    wingEndX,
+    frontWingDeckEndY - nearParapetHeightPx * near.scale,
+  );
+  ctx.closePath();
+  ctx.fill();
+  if (stoneGrain) {
+    ctx.fillStyle = stoneGrain;
+    ctx.fill();
+  }
+  ctx.stroke();
+
+  // Soft rounded coping highlight along the front-facing breastwork rim
+  ctx.strokeStyle = "rgba(116, 120, 114, 0.36)";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(wingEndX, frontWingDeckEndY - nearParapetHeightPx * near.scale);
+  ctx.quadraticCurveTo(
+    wingControlX,
+    frontWingDeckControlY - nearParapetHeightPx * near.scale,
+    near.outerEdgeX,
+    near.deckY - nearParapetHeightPx * near.scale,
+  );
+  ctx.stroke();
+
+  // Sculpted rounded merlons facing the viewer along the foreground wing wall
+  ctx.strokeStyle = "rgba(18, 20, 19, 0.18)";
+  ctx.lineWidth = 1;
+  const evalWingDeckY = (x: number) => {
+    const t = Math.max(0, Math.min(1, (x - wingEndX) / (near.outerEdgeX - wingEndX)));
+    return (
+      (1 - t) * (1 - t) * frontWingDeckEndY +
+      2 * (1 - t) * t * frontWingDeckControlY +
+      t * t * near.deckY
+    );
+  };
+  const nearMerlonSpans: readonly [number, number][] = [
+    [12, 82],
+    [128, 200],
+  ];
+  for (const [x0, x1] of nearMerlonSpans) {
+    const b0 = evalWingDeckY(x0) - nearParapetHeightPx * near.scale;
+    const b1 = evalWingDeckY(x1) - nearParapetHeightPx * near.scale;
+    const sY0 = b0 - nearMerlonHeightPx * 0.72;
+    const sY1 = b1 - nearMerlonHeightPx * 0.72;
+    const midX = (x0 + x1) / 2;
+    const crownY = (b0 + b1) / 2 - nearMerlonHeightPx - 6;
+
+    ctx.fillStyle = "#484b49";
+    ctx.beginPath();
+    ctx.moveTo(x0, b0);
+    ctx.lineTo(x1, b1);
+    ctx.lineTo(x1, sY1);
+    ctx.quadraticCurveTo(midX, crownY, x0, sY0);
+    ctx.closePath();
+    ctx.fill();
+    if (stoneGrain) {
+      ctx.fillStyle = stoneGrain;
+      ctx.fill();
+    }
+    ctx.stroke();
+
+    // Subtle sunlit top lip on the rounded foreground merlon
+    ctx.strokeStyle = "rgba(128, 132, 126, 0.34)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x0, sY0);
+    ctx.quadraticCurveTo(midX, crownY, x1, sY1);
+    ctx.stroke();
+    ctx.strokeStyle = "rgba(18, 20, 19, 0.18)";
+    ctx.lineWidth = 1;
   }
   ctx.restore();
 }

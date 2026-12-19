@@ -199,7 +199,13 @@ export function GameCanvas({
       } = latestRenderPropsRef.current;
 
       if (currentLevel.isWallLevel) {
-        drawRampartBackdrop(ctx, width, height, world.groundY);
+        drawRampartBackdrop(
+          ctx,
+          width,
+          height,
+          world.groundY,
+          world.elapsedTimeSec,
+        );
         drawFortressRampartBack(
           ctx,
           world.groundY,
