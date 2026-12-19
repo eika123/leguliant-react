@@ -243,14 +243,38 @@ export const STANDARD_ARROW_CONFIG: ArrowSpriteConfig = {
   nockOffsetFromTail: 6,
 };
 
+function scalePointAroundFeet(
+  point: Point,
+  x: number,
+  y: number,
+  rig: ArcherRigConfig,
+  scale: number,
+): Point {
+  if (scale === 1) return point;
+  const feetX = x + rig.width / 2;
+  const feetY = y + rig.groundOffsetY;
+  return {
+    x: feetX + (point.x - feetX) * scale,
+    y: feetY + (point.y - feetY) * scale,
+  };
+}
+
 /** Returns the world-space position of the archer's front (bow-holding) shoulder joint. */
 export function getArcherFrontShoulder(
   x: number,
   y: number,
   rig: ArcherRigConfig = ELF_ARCHER_RIG,
   torsoScaleX = 1,
+  scale = 1,
 ): Point {
-  return getSoldierShoulder(x, y, rig.frontShoulderRatio, rig, torsoScaleX);
+  const unscaled = getSoldierShoulder(
+    x,
+    y,
+    rig.frontShoulderRatio,
+    rig,
+    torsoScaleX,
+  );
+  return scalePointAroundFeet(unscaled, x, y, rig, scale);
 }
 
 /** Returns the world-space position of the bow grip based on front shoulder, aim angle, and draw ratio. */
@@ -279,6 +303,7 @@ export function getArrowSpawnPoint(
   bow: BowConfig = RECURVE_LONGBOW_CONFIG,
   torsoScaleX = 1,
   drawRatio = 0,
+  scale = 1,
 ): Point {
   const torsoTiltRad = getUpperBodyAimTilt(aimAngleRad);
   const localAimAngleRad = aimAngleRad - torsoTiltRad;
@@ -291,13 +316,15 @@ export function getArrowSpawnPoint(
     archerY,
     rig,
     torsoScaleX,
+    1,
   );
   const bowPivot = getBowPivot(frontShoulder, localAimAngleRad, rig, drawRatio);
   const localTip: Point = {
     x: bowPivot.x + Math.cos(localAimAngleRad) * bow.arrowTipOffset,
     y: bowPivot.y + Math.sin(localAimAngleRad) * bow.arrowTipOffset,
   };
-  return rotatePointAround(localTip, waistPivot, torsoTiltRad);
+  const unscaledTip = rotatePointAround(localTip, waistPivot, torsoTiltRad);
+  return scalePointAroundFeet(unscaledTip, archerX, archerY, rig, scale);
 }
 
 /** Computes both shoulder joints, bow pivot, and nock coordinates in local upper-body space. */
@@ -395,6 +422,7 @@ export interface RenderArcherParams {
   bodyFilter?: string;
   hairFilter?: string;
   cloakFilter?: string;
+  scale?: number;
   rig?: ArcherRigConfig;
   bow?: BowConfig;
   arrow?: ArrowSpriteConfig;
@@ -1046,6 +1074,7 @@ export function renderArcher({
   bodyFilter,
   hairFilter,
   cloakFilter,
+  scale = 1,
   rig = ELF_ARCHER_RIG,
   bow = RECURVE_LONGBOW_CONFIG,
   arrow = STANDARD_ARROW_CONFIG,
@@ -1066,6 +1095,12 @@ export function renderArcher({
   const centerY = y + rig.height / 2;
 
   ctx.save();
+  if (scale !== 1) {
+    const feetY = y + rig.groundOffsetY;
+    ctx.translate(centerX, feetY);
+    ctx.scale(scale, scale);
+    ctx.translate(-centerX, -feetY);
+  }
   if (isDead) {
     const feetY = y + rig.groundOffsetY;
     ctx.globalAlpha = 1 - easedDeathFall * 0.2;

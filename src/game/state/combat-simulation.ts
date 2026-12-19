@@ -108,6 +108,8 @@ export interface BloodParticle {
 export interface GameWorldState {
   archerX: number;
   archerY: number;
+  archerScale: number;
+  archerRampartDepth: number;
   moveDirection: number;
   walkPhase: number;
   aimAngleRad: number;
@@ -296,6 +298,7 @@ export function createArrow(
   bow: BowConfig,
   torsoScaleX = 1,
   isFireArrow = false,
+  archerScale = 1,
 ): Arrow {
   const boundedPower = limitToRange(
     chargePower,
@@ -313,6 +316,7 @@ export function createArrow(
     bow,
     torsoScaleX,
     boundedPower,
+    archerScale,
   );
 
   return {

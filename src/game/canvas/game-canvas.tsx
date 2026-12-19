@@ -43,9 +43,11 @@ import {
   drawBloodParticles,
   drawDamageNumbers,
   drawEnemies,
-  drawFortressWallAndRoad,
+  drawFortressParapetFront,
+  drawFortressRampartBack,
   drawGround,
   drawGroundBuffs,
+  drawRampartBackdrop,
 } from "./scene-renderer";
 import "./game-canvas.css";
 
@@ -196,16 +198,16 @@ export function GameCanvas({
         showHitboxes: shouldShowHitboxes,
       } = latestRenderPropsRef.current;
 
-      drawGround(ctx, width, height, world.groundY);
       if (currentLevel.isWallLevel) {
-        drawFortressWallAndRoad(
+        drawRampartBackdrop(ctx, width, height, world.groundY);
+        drawFortressRampartBack(
           ctx,
-          width,
           world.groundY,
-          currentLevel.wallWidthPx,
-          currentLevel.wallHeightPx,
           currentLevel.gateDangerBufferPx,
+          world.elapsedTimeSec,
         );
+      } else {
+        drawGround(ctx, width, height, world.groundY);
       }
       drawGroundBuffs(
         ctx,
@@ -216,7 +218,11 @@ export function GameCanvas({
       );
 
       if (sprites) {
-        for (const ally of world.allies) {
+        const meleeProgress =
+          world.meleeAttack.durationSec > 0
+            ? world.meleeAttack.elapsedSec / world.meleeAttack.durationSec
+            : 0;
+        const renderLegolas = () => {
           renderArcher({
             ctx,
             bodyImg: sprites.archer,
@@ -225,48 +231,66 @@ export function GameCanvas({
             quiverImg: sprites.quiver,
             bowImg: sprites.bows[currentBowId],
             arrowImg: sprites.arrow,
-            x: ally.x,
-            y: ally.y,
-            aimAngle: ally.aimAngleRad,
-            power: ally.power,
-            isCharging: ally.isCharging,
-            bodyFilter: ally.bodyFilter,
-            hairFilter: ally.hairFilter,
-            cloakFilter: ally.cloakFilter,
+            x: world.archerX,
+            y: world.archerY,
+            aimAngle: world.aimAngleRad,
+            power: currentPower,
+            isCharging: currentPhase === "charging",
+            walkPhase: world.walkPhase,
+            moveDir: world.moveDirection,
+            scale: world.archerScale,
+            meleePose: {
+              isActive: world.meleeAttack.isActive,
+              progress: meleeProgress,
+              bladeSide: world.meleeAttack.bladeSide,
+            },
+            deathProgress:
+              ARCHER_DEATH_DURATION_SEC > 0
+                ? world.archerDeathElapsedSec / ARCHER_DEATH_DURATION_SEC
+                : 0,
             bow: BOW_CONFIGS[currentBowId],
           });
-        }
+        };
 
-        const meleeProgress =
-          world.meleeAttack.durationSec > 0
-            ? world.meleeAttack.elapsedSec / world.meleeAttack.durationSec
-            : 0;
-        renderArcher({
-          ctx,
-          bodyImg: sprites.archer,
-          cloakImg: sprites.cloak,
-          hairImg: sprites.hair,
-          quiverImg: sprites.quiver,
-          bowImg: sprites.bows[currentBowId],
-          arrowImg: sprites.arrow,
-          x: world.archerX,
-          y: world.archerY,
-          aimAngle: world.aimAngleRad,
-          power: currentPower,
-          isCharging: currentPhase === "charging",
-          walkPhase: world.walkPhase,
-          moveDir: world.moveDirection,
-          meleePose: {
-            isActive: world.meleeAttack.isActive,
-            progress: meleeProgress,
-            bladeSide: world.meleeAttack.bladeSide,
-          },
-          deathProgress:
-            ARCHER_DEATH_DURATION_SEC > 0
-              ? world.archerDeathElapsedSec / ARCHER_DEATH_DURATION_SEC
-              : 0,
-          bow: BOW_CONFIGS[currentBowId],
-        });
+        if (currentLevel.isWallLevel) {
+          // Depth-sort all wall defenders far-to-near so foreground elves overlap distant ones cleanly.
+          const renderEntries: { depth: number; draw: () => void }[] = [
+            ...world.allies.map((ally) => ({
+              depth: ally.rampartDepth,
+              draw: () =>
+                renderArcher({
+                  ctx,
+                  bodyImg: sprites.archer,
+                  cloakImg: sprites.cloak,
+                  hairImg: sprites.hair,
+                  quiverImg: sprites.quiver,
+                  bowImg: sprites.bows[currentBowId],
+                  arrowImg: sprites.arrow,
+                  x: ally.x,
+                  y: ally.y,
+                  aimAngle: ally.aimAngleRad,
+                  power: ally.power,
+                  isCharging: ally.isCharging,
+                  scale: ally.scale,
+                  bodyFilter: ally.bodyFilter,
+                  hairFilter: ally.hairFilter,
+                  cloakFilter: ally.cloakFilter,
+                  bow: BOW_CONFIGS[currentBowId],
+                }),
+            })),
+            { depth: world.archerRampartDepth, draw: renderLegolas },
+          ];
+          renderEntries.sort((a, b) => b.depth - a.depth);
+          for (const entry of renderEntries) {
+            entry.draw();
+          }
+        } else {
+          renderLegolas();
+        }
+      }
+
+      if (currentLevel.isWallLevel) {
+        drawFortressParapetFront(ctx, world.groundY);
       }
 
       drawEnemies(
@@ -284,6 +308,7 @@ export function GameCanvas({
         world.archerY,
         ELF_ARCHER_RIG,
         torsoScaleX,
+        world.archerScale,
       );
       if (!world.meleeAttack.isActive && world.archerDeathElapsedSec <= 0) {
         const aimOrigin = getBowPivot(frontShoulder, world.aimAngleRad);

@@ -2,8 +2,12 @@ import {
   ELF_ARCHER_RIG,
   getArcherFrontShoulder,
 } from "../canvas/archer-renderer";
+import {
+  RAMPART_PERSPECTIVE_CONFIG,
+  getRampartArcherPlacement,
+} from "../canvas/rampart-perspective";
 import { limitToRange } from "../math";
-import { calculateAimAngle, getArcherPositionY } from "./combat-simulation";
+import { calculateAimAngle } from "./combat-simulation";
 import {
   RAM_CREW_CONFIG,
   createEnemy,
@@ -18,7 +22,8 @@ export type LevelId = "wall-defense" | "field-skirmish";
 export interface AllyArcherAppearance {
   id: string;
   name: string;
-  x: number;
+  /** Normalized depth along the receding 2.5D rampart (`0` = foreground gatehouse, `1` = bastion). */
+  rampartDepth: number;
   fireIntervalSec: number;
   drawDurationSec: number;
   shotPower: number;
@@ -31,7 +36,9 @@ export interface AllyArcherAppearance {
 }
 
 export interface AllyArcherState extends AllyArcherAppearance {
+  x: number;
   y: number;
+  scale: number;
   aimAngleRad: number;
   isCharging: boolean;
   power: number;
@@ -43,9 +50,18 @@ export interface AllyFiredShot {
   allyId: string;
   x: number;
   y: number;
+  scale: number;
   aimAngleRad: number;
   power: number;
 }
+
+/** Normalized depth range and traversal speed for Legolas patrolling the Level 1 rampart. */
+export const PLAYER_RAMPART_BOUNDS = {
+  minDepth: 0.04,
+  maxDepth: 0.52,
+  initialDepth: 0.08,
+  depthSpeedPerSec: 0.36,
+} as const;
 
 export interface LevelConfig {
   id: LevelId;
@@ -66,10 +82,10 @@ export const WALL_DEFENSE_ALLIES: readonly AllyArcherAppearance[] = [
   {
     id: "ally-haldir",
     name: "Haldir",
-    x: 10,
-    fireIntervalSec: 1.45,
+    rampartDepth: 0.18,
+    fireIntervalSec: 1.55,
     drawDurationSec: 0.68,
-    shotPower: 0.88,
+    shotPower: 0.9,
     bodyFilter: "hue-rotate(38deg) saturate(0.95) brightness(0.95)",
     hairFilter: "hue-rotate(-32deg) saturate(1.25) brightness(0.9)",
     cloakFilter: "hue-rotate(35deg) brightness(0.9)",
@@ -77,10 +93,10 @@ export const WALL_DEFENSE_ALLIES: readonly AllyArcherAppearance[] = [
   {
     id: "ally-rumil",
     name: "Rúmil",
-    x: 56,
-    fireIntervalSec: 1.65,
+    rampartDepth: 0.31,
+    fireIntervalSec: 1.75,
     drawDurationSec: 0.72,
-    shotPower: 0.84,
+    shotPower: 0.86,
     bodyFilter: "hue-rotate(85deg) saturate(0.75) brightness(0.92)",
     hairFilter: "saturate(0.15) brightness(1.28)",
     cloakFilter: "hue-rotate(80deg) saturate(0.8)",
@@ -88,10 +104,10 @@ export const WALL_DEFENSE_ALLIES: readonly AllyArcherAppearance[] = [
   {
     id: "ally-orophin",
     name: "Orophin",
-    x: 102,
-    fireIntervalSec: 1.8,
+    rampartDepth: 0.44,
+    fireIntervalSec: 1.9,
     drawDurationSec: 0.75,
-    shotPower: 0.8,
+    shotPower: 0.82,
     bodyFilter: "hue-rotate(-18deg) saturate(0.85) brightness(0.9)",
     hairFilter: "hue-rotate(15deg) saturate(1.1) brightness(1.1)",
     cloakFilter: "hue-rotate(-25deg) brightness(0.88)",
@@ -99,13 +115,46 @@ export const WALL_DEFENSE_ALLIES: readonly AllyArcherAppearance[] = [
   {
     id: "ally-tauriel",
     name: "Tauriel",
-    x: 196,
-    fireIntervalSec: 1.55,
-    drawDurationSec: 0.65,
+    rampartDepth: 0.57,
+    fireIntervalSec: 1.65,
+    drawDurationSec: 0.66,
     shotPower: 0.86,
     bodyFilter: "hue-rotate(145deg) saturate(0.8) brightness(0.94)",
     hairFilter: "hue-rotate(-48deg) saturate(1.45) brightness(0.95)",
     cloakFilter: "hue-rotate(140deg) saturate(0.85) brightness(0.9)",
+  },
+  {
+    id: "ally-warden-1",
+    name: "Calen",
+    rampartDepth: 0.7,
+    fireIntervalSec: 2.05,
+    drawDurationSec: 0.78,
+    shotPower: 0.8,
+    bodyFilter: "hue-rotate(25deg) saturate(0.7) brightness(0.88)",
+    hairFilter: "hue-rotate(-10deg) saturate(0.9) brightness(1.05)",
+    cloakFilter: "hue-rotate(20deg) brightness(0.82)",
+  },
+  {
+    id: "ally-warden-2",
+    name: "Lindir",
+    rampartDepth: 0.82,
+    fireIntervalSec: 2.15,
+    drawDurationSec: 0.8,
+    shotPower: 0.78,
+    bodyFilter: "hue-rotate(110deg) saturate(0.65) brightness(0.86)",
+    hairFilter: "saturate(0.1) brightness(1.2)",
+    cloakFilter: "hue-rotate(105deg) brightness(0.8)",
+  },
+  {
+    id: "ally-warden-3",
+    name: "Galdor",
+    rampartDepth: 0.93,
+    fireIntervalSec: 2.25,
+    drawDurationSec: 0.82,
+    shotPower: 0.78,
+    bodyFilter: "hue-rotate(-35deg) saturate(0.72) brightness(0.84)",
+    hairFilter: "hue-rotate(40deg) saturate(0.85) brightness(1.15)",
+    cloakFilter: "hue-rotate(-30deg) brightness(0.78)",
   },
 ];
 
@@ -118,8 +167,8 @@ export const LEVEL_CONFIGS: Record<LevelId, LevelConfig> = {
     description:
       "Stand atop the fortress wall beside fellow elven archers. Take down the trolls pushing the battering ram or destroy the ram before it reaches the gate!",
     isWallLevel: true,
-    wallWidthPx: 250,
-    wallHeightPx: 190,
+    wallWidthPx: RAMPART_PERSPECTIVE_CONFIG.nearOuterX,
+    wallHeightPx: RAMPART_PERSPECTIVE_CONFIG.nearWallHeightPx,
     gateDangerBufferPx: 26,
     initialArcherX: 152,
     hasGroundBuffs: false,
@@ -170,23 +219,30 @@ export function getArcherHorizontalBounds(
   };
 }
 
-/** Creates the initial fellow elven archers positioned atop the fortress wall. */
+/** Creates the initial fellow elven archers positioned along the receding 2.5D rampart walkway. */
 export function createInitialAllies(
   level: LevelConfig,
   groundY: number,
 ): AllyArcherState[] {
-  const floorY = getArcherFloorY(level, groundY);
-  const allyY = getArcherPositionY(floorY, ELF_ARCHER_RIG.height);
-
-  return level.allies.map((ally, index) => ({
-    ...ally,
-    y: allyY,
-    aimAngleRad: 0.28,
-    isCharging: false,
-    power: 0,
-    cooldownSec: 0.9 + index * 0.8,
-    drawElapsedSec: 0,
-  }));
+  return level.allies.map((ally, index) => {
+    const placement = getRampartArcherPlacement(
+      ally.rampartDepth,
+      groundY,
+      ELF_ARCHER_RIG.width,
+      ELF_ARCHER_RIG.groundOffsetY,
+    );
+    return {
+      ...ally,
+      x: placement.x,
+      y: placement.y,
+      scale: placement.scale,
+      aimAngleRad: 0.28,
+      isCharging: false,
+      power: 0,
+      cooldownSec: 0.6 + index * 0.35,
+      drawElapsedSec: 0,
+    };
+  });
 }
 
 const RAM_WAVE_SPACING_PX = 280;
@@ -335,19 +391,32 @@ export function stepAllyArchers(
   }
 
   const livingEnemies = enemies.filter((enemy) => enemy.state !== "dead");
-  const primaryTarget =
-    livingEnemies.find(
-      (enemy) =>
-        enemy.pushedRamId !== undefined &&
-        livingEnemies.some((candidate) => candidate.id === enemy.pushedRamId),
-    ) ??
-    livingEnemies.find((enemy) => enemy.type === "battering-ram") ??
-    [...livingEnemies].sort((a, b) => a.x - b.x)[0] ??
-    null;
+  const sortedByClosest = [...livingEnemies].sort((a, b) => a.x - b.x);
+  const ramPushers = sortedByClosest.filter(
+    (enemy) =>
+      enemy.pushedRamId !== undefined &&
+      livingEnemies.some((candidate) => candidate.id === enemy.pushedRamId),
+  );
+  const livingRams = sortedByClosest.filter(
+    (enemy) => enemy.type === "battering-ram",
+  );
+  const priorityTargets: Enemy[] = [
+    ...ramPushers,
+    ...livingRams,
+    ...sortedByClosest.filter(
+      (enemy) => enemy.type !== "battering-ram" && !ramPushers.includes(enemy),
+    ),
+  ];
 
   const firedShots: AllyFiredShot[] = [];
-  const nextAllies = allies.map((ally) => {
-    if (!primaryTarget) {
+  const nextAllies = allies.map((ally, index) => {
+    const target =
+      priorityTargets.length > 0
+        ? priorityTargets[index % Math.min(priorityTargets.length, 3)] ??
+          priorityTargets[0]!
+        : null;
+
+    if (!target) {
       return { ...ally, isCharging: false, power: 0, drawElapsedSec: 0 };
     }
 
@@ -356,11 +425,12 @@ export function stepAllyArchers(
       ally.y,
       ELF_ARCHER_RIG,
       1,
+      ally.scale,
     );
     const targetPoint = {
-      x: getEnemyCenterX(primaryTarget),
+      x: getEnemyCenterX(target),
       // Aim slightly high to compensate for arrow gravity arc from the wall
-      y: primaryTarget.y - 24,
+      y: target.y - 24,
     };
     const aimAngleRad = calculateAimAngle(frontShoulder, targetPoint);
 
@@ -377,6 +447,7 @@ export function stepAllyArchers(
           allyId: ally.id,
           x: ally.x,
           y: ally.y,
+          scale: ally.scale,
           aimAngleRad,
           power: ally.shotPower,
         });

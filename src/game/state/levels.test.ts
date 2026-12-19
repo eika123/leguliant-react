@@ -48,9 +48,12 @@ describe("levels and wall defense logic", () => {
 
   test("fellow wall archers draw and fire arrows at the battering ram", () => {
     const allies = createInitialAllies(wallLevel, 576);
-    expect(allies.length).toBe(4);
+    expect(allies.length).toBe(7);
     expect(allies[0]!.hairFilter).not.toBe(allies[1]!.hairFilter);
     expect(allies[0]!.bodyFilter).not.toBe(allies[1]!.bodyFilter);
+    // Perspective foreshortening: deeper elves along the rampart render smaller and higher.
+    expect(allies[6]!.scale).toBeLessThan(allies[0]!.scale);
+    expect(allies[6]!.y).toBeLessThan(allies[0]!.y);
 
     const ram = createEnemy("ram-1", "battering-ram", 900, 576);
     const startDraw = stepAllyArchers(
@@ -67,6 +70,7 @@ describe("levels and wall defense logic", () => {
       allies[0]!.drawDurationSec + 0.1,
     );
     expect(release.firedShots.length).toBe(1);
+    expect(release.firedShots[0]!.scale).toBeCloseTo(allies[0]!.scale, 5);
     expect(release.allies[0]!.isCharging).toBe(false);
   });
 });

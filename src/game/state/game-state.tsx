@@ -12,6 +12,7 @@ import {
   getArcherFrontShoulder,
   type BowId,
 } from "../canvas/archer-renderer";
+import { getRampartArcherPlacement } from "../canvas/rampart-perspective";
 import GameCanvas from "../canvas/game-canvas";
 import type { Point } from "../math";
 import {
@@ -69,6 +70,7 @@ import {
 } from "./skills";
 import {
   LEVEL_CONFIGS,
+  PLAYER_RAMPART_BOUNDS,
   WALL_DEFENSE_RAM_WAVES,
   WALL_DEFENSE_WAVE_INTERVAL_SEC,
   createInitialAllies,
@@ -169,10 +171,28 @@ function GameState({
   const isMovingRight = useKeyHold(GAME_CONTROLS.moveRightKey);
   const moveDirection = getMoveDirection(isMovingLeft, isMovingRight);
 
+  const initialPlacement = level.isWallLevel
+    ? getRampartArcherPlacement(
+        PLAYER_RAMPART_BOUNDS.initialDepth,
+        groundY,
+        ELF_ARCHER_RIG.width,
+        ELF_ARCHER_RIG.groundOffsetY,
+      )
+    : {
+        x: level.initialArcherX,
+        y: archerY,
+        floorY: archerY,
+        scale: 1,
+      };
+
   // Mutable simulation state updated at 60fps without triggering React re-renders.
   const worldRef = useRef<GameWorldState>({
-    archerX: level.initialArcherX,
-    archerY,
+    archerX: initialPlacement.x,
+    archerY: initialPlacement.y,
+    archerScale: initialPlacement.scale,
+    archerRampartDepth: level.isWallLevel
+      ? PLAYER_RAMPART_BOUNDS.initialDepth
+      : 0,
     moveDirection,
     walkPhase: 0,
     aimAngleRad: level.isWallLevel ? 0.25 : DEFAULT_AIM_ANGLE_RAD,
@@ -206,7 +226,10 @@ function GameState({
   skillsRef.current = skills;
   moveDirectionRef.current = moveDirection;
   worldRef.current.groundY = groundY;
-  worldRef.current.archerY = archerY;
+  if (!level.isWallLevel) {
+    worldRef.current.archerY = archerY;
+    worldRef.current.archerScale = 1;
+  }
   worldRef.current.moveDirection = moveDirection;
   worldRef.current.groundBuffs = groundBuffs;
 
@@ -227,9 +250,26 @@ function GameState({
   const restartGame = useCallback(() => {
     const resetBuffs = level.hasGroundBuffs ? [...INITIAL_GROUND_BUFFS] : [];
     const resetSkills = createInitialSkillStates();
+    const resetPlacement = level.isWallLevel
+      ? getRampartArcherPlacement(
+          PLAYER_RAMPART_BOUNDS.initialDepth,
+          groundY,
+          ELF_ARCHER_RIG.width,
+          ELF_ARCHER_RIG.groundOffsetY,
+        )
+      : {
+          x: level.initialArcherX,
+          y: archerY,
+          floorY: archerY,
+          scale: 1,
+        };
     worldRef.current = {
-      archerX: level.initialArcherX,
-      archerY,
+      archerX: resetPlacement.x,
+      archerY: resetPlacement.y,
+      archerScale: resetPlacement.scale,
+      archerRampartDepth: level.isWallLevel
+        ? PLAYER_RAMPART_BOUNDS.initialDepth
+        : 0,
       moveDirection: 0,
       walkPhase: 0,
       aimAngleRad: level.isWallLevel ? 0.25 : DEFAULT_AIM_ANGLE_RAD,
@@ -308,6 +348,7 @@ function GameState({
         world.archerY,
         ELF_ARCHER_RIG,
         torsoScaleX,
+        world.archerScale,
       );
       const aimAngleRad = aimTargetRef.current
         ? calculateAimAngle(frontShoulder, aimTargetRef.current)
@@ -348,6 +389,7 @@ function GameState({
           BOW_CONFIGS[bowId],
           torsoScaleX,
           fireChargeResult.didConsume,
+          world.archerScale,
         );
       });
       world.arrows = [...world.arrows, ...spawnedArrows];
@@ -446,19 +488,44 @@ function GameState({
 
       const currentMoveDirection = moveDirectionRef.current;
       const previousArcherX = world.archerX;
-      const horizontalBounds = getArcherHorizontalBounds(
-        level,
-        width,
-        ELF_ARCHER_RIG.width,
-      );
-      world.archerX = stepArcherX(
-        world.archerX,
-        currentMoveDirection,
-        deltaTimeSec,
-        width,
-        horizontalBounds.minX,
-        horizontalBounds.maxX,
-      );
+      if (level.isWallLevel) {
+        // Right/D moves deeper up the rampart; Left/A returns toward the foreground gatehouse.
+        const nextDepth = Math.max(
+          PLAYER_RAMPART_BOUNDS.minDepth,
+          Math.min(
+            PLAYER_RAMPART_BOUNDS.maxDepth,
+            world.archerRampartDepth +
+              currentMoveDirection *
+                PLAYER_RAMPART_BOUNDS.depthSpeedPerSec *
+                deltaTimeSec,
+          ),
+        );
+        world.archerRampartDepth = nextDepth;
+        const placement = getRampartArcherPlacement(
+          nextDepth,
+          groundY,
+          ELF_ARCHER_RIG.width,
+          ELF_ARCHER_RIG.groundOffsetY,
+        );
+        world.archerX = placement.x;
+        world.archerY = placement.y;
+        world.archerScale = placement.scale;
+      } else {
+        const horizontalBounds = getArcherHorizontalBounds(
+          level,
+          width,
+          ELF_ARCHER_RIG.width,
+        );
+        world.archerX = stepArcherX(
+          world.archerX,
+          currentMoveDirection,
+          deltaTimeSec,
+          width,
+          horizontalBounds.minX,
+          horizontalBounds.maxX,
+        );
+        world.archerScale = 1;
+      }
       const movedDistancePx = Math.abs(world.archerX - previousArcherX);
       world.walkPhase = advanceWalkPhase(
         world.walkPhase,
@@ -513,6 +580,7 @@ function GameState({
         world.archerY,
         ELF_ARCHER_RIG,
         torsoScaleX,
+        world.archerScale,
       );
       world.aimAngleRad = aimTargetRef.current
         ? calculateAimAngle(frontShoulder, aimTargetRef.current)
@@ -549,6 +617,8 @@ function GameState({
               shot.power,
               BOW_CONFIGS[bowId],
               1,
+              false,
+              shot.scale,
             ),
           );
           world.arrows = [...world.arrows, ...allyArrows];
