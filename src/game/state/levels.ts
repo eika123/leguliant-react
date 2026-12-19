@@ -66,24 +66,46 @@ export const WALL_DEFENSE_ALLIES: readonly AllyArcherAppearance[] = [
   {
     id: "ally-haldir",
     name: "Haldir",
-    x: 18,
-    fireIntervalSec: 2.5,
-    drawDurationSec: 0.9,
-    shotPower: 0.62,
-    bodyFilter: "hue-rotate(38deg) saturate(0.9) brightness(0.95)",
+    x: 10,
+    fireIntervalSec: 1.45,
+    drawDurationSec: 0.68,
+    shotPower: 0.88,
+    bodyFilter: "hue-rotate(38deg) saturate(0.95) brightness(0.95)",
     hairFilter: "hue-rotate(-32deg) saturate(1.25) brightness(0.9)",
     cloakFilter: "hue-rotate(35deg) brightness(0.9)",
   },
   {
     id: "ally-rumil",
     name: "Rúmil",
-    x: 92,
-    fireIntervalSec: 3.1,
-    drawDurationSec: 1.0,
-    shotPower: 0.58,
+    x: 56,
+    fireIntervalSec: 1.65,
+    drawDurationSec: 0.72,
+    shotPower: 0.84,
     bodyFilter: "hue-rotate(85deg) saturate(0.75) brightness(0.92)",
     hairFilter: "saturate(0.15) brightness(1.28)",
     cloakFilter: "hue-rotate(80deg) saturate(0.8)",
+  },
+  {
+    id: "ally-orophin",
+    name: "Orophin",
+    x: 102,
+    fireIntervalSec: 1.8,
+    drawDurationSec: 0.75,
+    shotPower: 0.8,
+    bodyFilter: "hue-rotate(-18deg) saturate(0.85) brightness(0.9)",
+    hairFilter: "hue-rotate(15deg) saturate(1.1) brightness(1.1)",
+    cloakFilter: "hue-rotate(-25deg) brightness(0.88)",
+  },
+  {
+    id: "ally-tauriel",
+    name: "Tauriel",
+    x: 196,
+    fireIntervalSec: 1.55,
+    drawDurationSec: 0.65,
+    shotPower: 0.86,
+    bodyFilter: "hue-rotate(145deg) saturate(0.8) brightness(0.94)",
+    hairFilter: "hue-rotate(-48deg) saturate(1.45) brightness(0.95)",
+    cloakFilter: "hue-rotate(140deg) saturate(0.85) brightness(0.9)",
   },
 ];
 
@@ -167,6 +189,100 @@ export function createInitialAllies(
   }));
 }
 
+const RAM_WAVE_SPACING_PX = 280;
+const EXTRA_WAVE_TROLLS = 2;
+
+/** Seconds between each wall-defense wave (wave 1 starts at 0s). */
+export const WALL_DEFENSE_WAVE_INTERVAL_SEC = 28;
+
+/** Number of battering rams spawned in each wave of wall defense. */
+export const WALL_DEFENSE_RAM_WAVES = [1, 2, 4, 4] as const;
+
+function createBatteringRamSquad(
+  prefix: string,
+  ramX: number,
+  groundY: number,
+): Enemy[] {
+  const ram = createEnemy(`${prefix}-ram`, "battering-ram", ramX, groundY);
+  const pusherOne: Enemy = {
+    ...createEnemy(
+      `${prefix}-pusher-1`,
+      "cave-troll",
+      ramX + (RAM_CREW_CONFIG.slotOffsetsPx[0] ?? 152),
+      groundY,
+    ),
+    pushedRamId: ram.id,
+    ramPushSlotIndex: 0,
+  };
+  const pusherTwo: Enemy = {
+    ...createEnemy(
+      `${prefix}-pusher-2`,
+      "cave-troll",
+      ramX + (RAM_CREW_CONFIG.slotOffsetsPx[1] ?? 206),
+      groundY,
+    ),
+    pushedRamId: ram.id,
+    ramPushSlotIndex: 1,
+  };
+
+  return [pusherOne, pusherTwo, ram];
+}
+
+/** Spawns the battering ram squads and escorts for a given wall-defense wave index. */
+export function createWallDefenseWaveEnemies(
+  waveIndex: number,
+  stageWidthPx: number,
+  groundY: number,
+): Enemy[] {
+  const ramCount = WALL_DEFENSE_RAM_WAVES[waveIndex] ?? 0;
+  if (ramCount <= 0) {
+    return [];
+  }
+
+  const firstRamX = stageWidthPx - 360;
+  const waveEnemies: Enemy[] = [];
+
+  for (let index = 0; index < ramCount; index++) {
+    const ramX = firstRamX + index * RAM_WAVE_SPACING_PX;
+    waveEnemies.push(
+      ...createBatteringRamSquad(
+        `wave-${waveIndex + 1}-siege-${index + 1}`,
+        ramX,
+        groundY,
+      ),
+    );
+  }
+
+  waveEnemies.push(
+    createEnemy(
+      `wave-${waveIndex + 1}-escort-orc-1`,
+      "orc-grunt",
+      firstRamX - 85,
+      groundY,
+    ),
+    createEnemy(
+      `wave-${waveIndex + 1}-escort-orc-2`,
+      "orc-grunt",
+      firstRamX - 165,
+      groundY,
+    ),
+  );
+
+  for (let trollIndex = 0; trollIndex < EXTRA_WAVE_TROLLS; trollIndex++) {
+    const trollX = firstRamX + ramCount * RAM_WAVE_SPACING_PX + trollIndex * 90;
+    waveEnemies.push(
+      createEnemy(
+        `wave-${waveIndex + 1}-extra-troll-${trollIndex + 1}`,
+        "cave-troll",
+        trollX,
+        groundY,
+      ),
+    );
+  }
+
+  return waveEnemies;
+}
+
 /** Spawns the starting enemies for the chosen level. */
 export function createLevelEnemies(
   level: LevelConfig,
@@ -174,36 +290,7 @@ export function createLevelEnemies(
   groundY: number,
 ): Enemy[] {
   if (level.id === "wall-defense") {
-    const ramX = stageWidthPx - 360;
-    const ram = createEnemy("siege-ram", "battering-ram", ramX, groundY);
-    const pusherOne: Enemy = {
-      ...createEnemy(
-        "ram-pusher-1",
-        "cave-troll",
-        ramX + (RAM_CREW_CONFIG.slotOffsetsPx[0] ?? 152),
-        groundY,
-      ),
-      pushedRamId: ram.id,
-      ramPushSlotIndex: 0,
-    };
-    const pusherTwo: Enemy = {
-      ...createEnemy(
-        "ram-pusher-2",
-        "cave-troll",
-        ramX + (RAM_CREW_CONFIG.slotOffsetsPx[1] ?? 206),
-        groundY,
-      ),
-      pushedRamId: ram.id,
-      ramPushSlotIndex: 1,
-    };
-
-    return [
-      pusherOne,
-      pusherTwo,
-      ram,
-      createEnemy("escort-orc-1", "orc-grunt", ramX - 85, groundY),
-      createEnemy("escort-orc-2", "orc-grunt", ramX - 165, groundY),
-    ];
+    return createWallDefenseWaveEnemies(0, stageWidthPx, groundY);
   }
   return createInitialEnemies(stageWidthPx, groundY);
 }

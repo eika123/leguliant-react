@@ -188,7 +188,7 @@ export const ENEMY_DEFINITIONS: Record<EnemyType, EnemyDefinition> = {
     widthPx: 190,
     heightPx: 120,
     groundOverlapPx: 6,
-    maxHp: 650,
+    maxHp: 1000,
     moveSpeedPxPerSec: 0,
     stopDistancePx: 12,
     strideLengthPx: 120,
@@ -202,9 +202,9 @@ export const ENEMY_DEFINITIONS: Record<EnemyType, EnemyDefinition> = {
 
 export const FIRE_ARROW_CONFIG = {
   /** Probability `[0, 1]` that a fire arrow ignites a wooden structure on hit. */
-  ignitionChance: 0.6,
+  ignitionChance: 0.25,
   burnDurationSec: 6,
-  burnDamagePerSec: 36,
+  burnDamagePerSec: 18,
   /** Direct impact bonus multiplier for fire arrows. */
   impactDamageMultiplier: 1.25,
 } as const;
@@ -220,7 +220,15 @@ export const RAM_CREW_CONFIG = {
   speedPerPusherPxPerSec: 12,
   /** Horizontal offsets from `ram.x` placing trolls directly behind the ram's rear beam. */
   slotOffsetsPx: [152, 206] as readonly number[],
+  /** How close an unassigned troll must pass to an open ram slot to notice it. */
+  pickupDistancePx: 90,
+  /** Probability per second that a nearby unassigned troll picks up an idle ram slot. */
+  pickupChancePerSec: 0.45,
 } as const;
+
+function isTrollType(type: EnemyType): boolean {
+  return type === "cave-troll" || type === "moss-troll";
+}
 
 export const INITIAL_SPAWN_RANGE_CONFIG = {
   minStageWidthRatio: 5 / 7,
@@ -409,14 +417,17 @@ export function stepEnemies(
   enemies: readonly Enemy[],
   archerCenterX: number,
   deltaTimeSec: number,
+  randomFn: () => number = Math.random,
 ): { enemies: Enemy[]; playerDamage: number } {
   const livingRamsById = new Map<string, Enemy>();
   const pusherCountsByRamId = new Map<string, number>();
+  const occupiedSlotsByRamId = new Map<string, Set<number>>();
 
   for (const enemy of enemies) {
     if (enemy.state === "dead") continue;
     if (enemy.type === "battering-ram") {
       livingRamsById.set(enemy.id, enemy);
+      occupiedSlotsByRamId.set(enemy.id, new Set<number>());
     }
   }
   for (const enemy of enemies) {
@@ -429,6 +440,9 @@ export function stepEnemies(
         enemy.pushedRamId,
         (pusherCountsByRamId.get(enemy.pushedRamId) ?? 0) + 1,
       );
+      occupiedSlotsByRamId
+        .get(enemy.pushedRamId)
+        ?.add(enemy.ramPushSlotIndex ?? 0);
     }
   }
 
@@ -523,6 +537,69 @@ export function stepEnemies(
       const stepped = stepEnemy(releasedTroll, archerCenterX, deltaTimeSec);
       nextEnemies.push(stepped);
       continue;
+    }
+
+    // Passing unassigned trolls have a chance to pick up an open slot on a nearby battering ram.
+    if (isTrollType(enemy.type)) {
+      let pickedUpSlot: {
+        ramId: string;
+        slotIndex: number;
+        ramX: number;
+        slotOffsetPx: number;
+        isRamMoving: boolean;
+        movedPx: number;
+      } | null = null;
+
+      for (const [ramId, ramUpdate] of nextRamsById.entries()) {
+        if (ramUpdate.ram.state === "dead") continue;
+        const occupiedSlots = occupiedSlotsByRamId.get(ramId);
+        if (!occupiedSlots) continue;
+
+        for (
+          let slotIndex = 0;
+          slotIndex < RAM_CREW_CONFIG.slotOffsetsPx.length;
+          slotIndex++
+        ) {
+          if (occupiedSlots.has(slotIndex)) continue;
+          const slotOffsetPx = RAM_CREW_CONFIG.slotOffsetsPx[slotIndex]!;
+          const slotX = ramUpdate.ram.x + slotOffsetPx;
+          if (Math.abs(enemy.x - slotX) <= RAM_CREW_CONFIG.pickupDistancePx) {
+            if (
+              randomFn() <
+              RAM_CREW_CONFIG.pickupChancePerSec * deltaTimeSec
+            ) {
+              occupiedSlots.add(slotIndex);
+              pickedUpSlot = {
+                ramId,
+                slotIndex,
+                ramX: ramUpdate.ram.x,
+                slotOffsetPx,
+                isRamMoving: ramUpdate.movedPx > 0,
+                movedPx: ramUpdate.movedPx,
+              };
+            }
+            break;
+          }
+        }
+        if (pickedUpSlot) break;
+      }
+
+      if (pickedUpSlot) {
+        const definition = ENEMY_DEFINITIONS[enemy.type];
+        nextEnemies.push({
+          ...enemy,
+          pushedRamId: pickedUpSlot.ramId,
+          ramPushSlotIndex: pickedUpSlot.slotIndex,
+          x: pickedUpSlot.ramX + pickedUpSlot.slotOffsetPx,
+          state: pickedUpSlot.isRamMoving ? "running" : "attacking",
+          walkPhase: pickedUpSlot.isRamMoving
+            ? (enemy.walkPhase +
+                pickedUpSlot.movedPx / definition.strideLengthPx) %
+              1
+            : 0,
+        });
+        continue;
+      }
     }
 
     const stepped = stepEnemy(enemy, archerCenterX, deltaTimeSec);

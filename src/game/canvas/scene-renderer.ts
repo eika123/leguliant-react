@@ -77,21 +77,36 @@ const SCENE_STYLE_CONFIG = {
   damageFadeStartRatio: 0.65,
 } as const;
 
-/** Draws the ground strip from `groundY` down to the bottom of the canvas. */
+const WALL_DEPTH_OFFSET_X = 96;
+const WALL_DEPTH_OFFSET_Y = 78;
+const MERLON_DEPTH_PX = 16;
+
+/** Draws the ground strip from `groundY` down to the bottom of the canvas with subtle 2.5D depth shading. */
 export function drawGround(
   ctx: CanvasRenderingContext2D,
   canvasWidthPx: number,
   canvasHeightPx: number,
   groundY: number,
 ): void {
+  const groundHeightPx = canvasHeightPx - groundY;
+  const gradient = ctx.createLinearGradient(0, groundY, 0, canvasHeightPx);
+  gradient.addColorStop(0, "rgba(100, 116, 139, 0.22)");
+  gradient.addColorStop(0.16, SCENE_STYLE_CONFIG.groundColor);
+  gradient.addColorStop(1, "#0f172a");
+
   ctx.fillStyle = SCENE_STYLE_CONFIG.groundColor;
-  ctx.fillRect(0, groundY, canvasWidthPx, canvasHeightPx - groundY);
+  ctx.fillRect(0, groundY, canvasWidthPx, groundHeightPx);
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, groundY, canvasWidthPx, groundHeightPx);
+
+  ctx.fillStyle = "rgba(148, 163, 184, 0.16)";
+  ctx.fillRect(0, groundY, canvasWidthPx, 2);
 }
 
 /**
- * Draws the cobblestone road leading away from the fortress gate, the stone
- * battlement wall on the left, the arched iron-bound gate, and a subtle danger line
- * showing how close the battering ram is allowed to get.
+ * Draws the semi-3D cobblestone road leading away from the fortress gate, the
+ * bevelled stone battlement wall on the left, the recessed arched iron-bound gate,
+ * and a subtle danger line showing how close the battering ram is allowed to get.
  */
 export function drawFortressWallAndRoad(
   ctx: CanvasRenderingContext2D,
@@ -103,30 +118,52 @@ export function drawFortressWallAndRoad(
 ): void {
   const wallTopY = groundY - wallHeightPx;
 
-  // 1. Cobblestone road extending from the fortress gate to the right edge
-  const roadTopY = groundY - 10;
-  const roadHeightPx = 30;
+  // 1. Perspective cobblestone road extending from the fortress gate to the right edge
+  const roadBackY = groundY - 14;
+  const roadFrontY = groundY + 28;
+  const roadStartX = wallWidthPx - 16;
   ctx.save();
-  ctx.fillStyle = SCENE_STYLE_CONFIG.roadBaseColor;
-  ctx.fillRect(
-    wallWidthPx - 12,
-    roadTopY,
-    canvasWidthPx - wallWidthPx + 12,
-    roadHeightPx,
-  );
+  const roadGradient = ctx.createLinearGradient(0, roadBackY, 0, roadFrontY);
+  roadGradient.addColorStop(0, "#475569");
+  roadGradient.addColorStop(0.55, SCENE_STYLE_CONFIG.roadBaseColor);
+  roadGradient.addColorStop(1, "#1e293b");
+  ctx.fillStyle = roadGradient;
+  ctx.beginPath();
+  ctx.moveTo(roadStartX, roadBackY);
+  ctx.lineTo(canvasWidthPx, roadBackY - 4);
+  ctx.lineTo(canvasWidthPx, roadFrontY + 6);
+  ctx.lineTo(roadStartX, roadFrontY);
+  ctx.closePath();
+  ctx.fill();
+
   ctx.fillStyle = SCENE_STYLE_CONFIG.roadEdgeColor;
-  ctx.fillRect(wallWidthPx - 12, roadTopY, canvasWidthPx - wallWidthPx + 12, 3);
-  ctx.fillRect(
-    wallWidthPx - 12,
-    roadTopY + roadHeightPx - 3,
-    canvasWidthPx - wallWidthPx + 12,
-    3,
-  );
+  ctx.fillRect(roadStartX, roadBackY, canvasWidthPx - roadStartX, 2.5);
+  ctx.fillRect(roadStartX, roadFrontY - 3, canvasWidthPx - roadStartX, 3.5);
+
   ctx.fillStyle = SCENE_STYLE_CONFIG.roadStoneColor;
-  for (let stoneX = wallWidthPx + 8; stoneX < canvasWidthPx; stoneX += 36) {
-    ctx.fillRect(stoneX, roadTopY + 7, 20, 6);
-    ctx.fillRect(stoneX + 14, roadTopY + 16, 18, 6);
+  for (let stoneX = wallWidthPx + 6; stoneX < canvasWidthPx; stoneX += 38) {
+    ctx.fillRect(stoneX, roadBackY + 7, 18, 5);
+    ctx.fillRect(stoneX + 12, roadBackY + 17, 22, 6);
+    ctx.fillRect(stoneX + 4, roadBackY + 29, 26, 7);
   }
+
+  // Soft cast shadow falling from the fortress wall onto the road and ground
+  const shadowGradient = ctx.createLinearGradient(
+    wallWidthPx,
+    groundY,
+    wallWidthPx + 95,
+    groundY,
+  );
+  shadowGradient.addColorStop(0, "rgba(2, 6, 23, 0.55)");
+  shadowGradient.addColorStop(1, "rgba(2, 6, 23, 0)");
+  ctx.fillStyle = shadowGradient;
+  ctx.beginPath();
+  ctx.moveTo(wallWidthPx - 4, roadBackY);
+  ctx.lineTo(wallWidthPx + 95, roadBackY + 4);
+  ctx.lineTo(wallWidthPx + 75, roadFrontY + 4);
+  ctx.lineTo(wallWidthPx - 4, roadFrontY);
+  ctx.closePath();
+  ctx.fill();
 
   // Subtle forbidden-zone line in front of the gate for the battering ram
   const dangerX = wallWidthPx + gateDangerBufferPx;
@@ -134,19 +171,236 @@ export function drawFortressWallAndRoad(
   ctx.lineWidth = 2;
   ctx.setLineDash([6, 5]);
   ctx.beginPath();
-  ctx.moveTo(dangerX, roadTopY - 6);
-  ctx.lineTo(dangerX, roadTopY + roadHeightPx + 4);
+  ctx.moveTo(dangerX, roadBackY - 4);
+  ctx.lineTo(dangerX, roadFrontY + 4);
   ctx.stroke();
   ctx.setLineDash([]);
 
-  // 2. Fortress wall masonry body
-  ctx.fillStyle = SCENE_STYLE_CONFIG.wallBaseColor;
+  // 2. Receding 3D right side face of the fortress wall (facing the road & ram)
+  const sideGradient = ctx.createLinearGradient(
+    wallWidthPx,
+    wallTopY,
+    wallWidthPx + WALL_DEPTH_OFFSET_X,
+    wallTopY,
+  );
+  sideGradient.addColorStop(0, "#334155");
+  sideGradient.addColorStop(1, "#0f172a");
+  ctx.fillStyle = sideGradient;
+  ctx.beginPath();
+  ctx.moveTo(wallWidthPx, wallTopY - 8);
+  ctx.lineTo(
+    wallWidthPx + WALL_DEPTH_OFFSET_X,
+    wallTopY - 8 - WALL_DEPTH_OFFSET_Y,
+  );
+  ctx.lineTo(
+    wallWidthPx + WALL_DEPTH_OFFSET_X,
+    groundY - WALL_DEPTH_OFFSET_Y + 8,
+  );
+  ctx.lineTo(wallWidthPx, groundY + 8);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = SCENE_STYLE_CONFIG.wallMortarColor;
+  ctx.lineWidth = 1.25;
+  ctx.stroke();
+
+  const rowHeightPx = 22;
+  const blockWidthPx = 44;
+  ctx.strokeStyle = "rgba(15, 23, 42, 0.7)";
+  ctx.lineWidth = 1.2;
+  for (let row = 0; row * rowHeightPx < wallHeightPx; row++) {
+    const frontY = wallTopY + row * rowHeightPx;
+    ctx.beginPath();
+    ctx.moveTo(wallWidthPx, frontY);
+    ctx.lineTo(wallWidthPx + WALL_DEPTH_OFFSET_X, frontY - WALL_DEPTH_OFFSET_Y);
+    ctx.stroke();
+  }
+
+  // Helper projecting a point on the side face plane: u in [0, 1] recedes into the distance
+  const projectSidePoint = (u: number, localY: number) => ({
+    x: wallWidthPx + u * WALL_DEPTH_OFFSET_X,
+    y: localY - u * WALL_DEPTH_OFFSET_Y,
+  });
+
+  // 2b. Perspective arched iron-bound gate built into the receding side face (facing the battering ram)
+  const gateStartU = 0.22;
+  const gateEndU = 0.78;
+  const gateMidU = (gateStartU + gateEndU) / 2;
+  const gateBaseY = groundY + 2;
+  const gateArchShoulderY = groundY - 68;
+  const gateArchPeakY = groundY - 102;
+
+  const archOuterBottomNear = projectSidePoint(gateStartU - 0.06, gateBaseY + 2);
+  const archOuterShoulderNear = projectSidePoint(
+    gateStartU - 0.06,
+    gateArchShoulderY,
+  );
+  const archOuterPeak = projectSidePoint(gateMidU, gateArchPeakY - 10);
+  const archOuterShoulderFar = projectSidePoint(
+    gateEndU + 0.06,
+    gateArchShoulderY,
+  );
+  const archOuterBottomFar = projectSidePoint(gateEndU + 0.06, gateBaseY + 2);
+
+  // Outer carved stone arch surround
+  ctx.fillStyle = "#64748b";
+  ctx.strokeStyle = "#0f172a";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(archOuterBottomNear.x, archOuterBottomNear.y);
+  ctx.lineTo(archOuterShoulderNear.x, archOuterShoulderNear.y);
+  ctx.quadraticCurveTo(
+    archOuterPeak.x,
+    archOuterPeak.y,
+    archOuterShoulderFar.x,
+    archOuterShoulderFar.y,
+  );
+  ctx.lineTo(archOuterBottomFar.x, archOuterBottomFar.y);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Inner dark recessed doorway opening
+  const doorBottomNear = projectSidePoint(gateStartU, gateBaseY);
+  const doorShoulderNear = projectSidePoint(gateStartU, gateArchShoulderY + 2);
+  const doorPeak = projectSidePoint(gateMidU, gateArchPeakY);
+  const doorShoulderFar = projectSidePoint(gateEndU, gateArchShoulderY + 2);
+  const doorBottomFar = projectSidePoint(gateEndU, gateBaseY);
+
+  ctx.fillStyle = "#020617";
+  ctx.beginPath();
+  ctx.moveTo(doorBottomNear.x, doorBottomNear.y);
+  ctx.lineTo(doorShoulderNear.x, doorShoulderNear.y);
+  ctx.quadraticCurveTo(
+    doorPeak.x,
+    doorPeak.y,
+    doorShoulderFar.x,
+    doorShoulderFar.y,
+  );
+  ctx.lineTo(doorBottomFar.x, doorBottomFar.y);
+  ctx.closePath();
+  ctx.fill();
+
+  // Recessed wooden iron-bound double gate slightly inset inside the archway
+  const insetStartU = gateStartU + 0.06;
+  const insetEndU = gateEndU - 0.02;
+  const insetMidU = (insetStartU + insetEndU) / 2;
+  const woodBottomNear = projectSidePoint(insetStartU, gateBaseY);
+  const woodShoulderNear = projectSidePoint(insetStartU, gateArchShoulderY + 4);
+  const woodPeak = projectSidePoint(insetMidU, gateArchPeakY + 4);
+  const woodShoulderFar = projectSidePoint(insetEndU, gateArchShoulderY + 4);
+  const woodBottomFar = projectSidePoint(insetEndU, gateBaseY);
+
+  ctx.fillStyle = SCENE_STYLE_CONFIG.gateWoodColor;
+  ctx.strokeStyle = SCENE_STYLE_CONFIG.gateIronColor;
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(woodBottomNear.x, woodBottomNear.y);
+  ctx.lineTo(woodShoulderNear.x, woodShoulderNear.y);
+  ctx.quadraticCurveTo(
+    woodPeak.x,
+    woodPeak.y,
+    woodShoulderFar.x,
+    woodShoulderFar.y,
+  );
+  ctx.lineTo(woodBottomFar.x, woodBottomFar.y);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Perspective vertical planks along the gate
+  ctx.lineWidth = 1.6;
+  for (let plankStep = 1; plankStep <= 4; plankStep++) {
+    const u = insetStartU + ((insetEndU - insetStartU) * plankStep) / 5;
+    const topPoint = projectSidePoint(u, gateArchPeakY + 18);
+    const bottomPoint = projectSidePoint(u, gateBaseY);
+    ctx.beginPath();
+    ctx.moveTo(topPoint.x, topPoint.y);
+    ctx.lineTo(bottomPoint.x, bottomPoint.y);
+    ctx.stroke();
+  }
+
+  // Perspective iron crossbars with rivets
+  ctx.fillStyle = SCENE_STYLE_CONFIG.gateIronColor;
+  for (const barY of [groundY - 52, groundY - 22]) {
+    const nearTop = projectSidePoint(insetStartU, barY);
+    const farTop = projectSidePoint(insetEndU, barY);
+    const farBottom = projectSidePoint(insetEndU, barY + 6);
+    const nearBottom = projectSidePoint(insetStartU, barY + 6);
+    ctx.beginPath();
+    ctx.moveTo(nearTop.x, nearTop.y);
+    ctx.lineTo(farTop.x, farTop.y);
+    ctx.lineTo(farBottom.x, farBottom.y);
+    ctx.lineTo(nearBottom.x, nearBottom.y);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = "#94a3b8";
+    for (let rivetStep = 1; rivetStep <= 3; rivetStep++) {
+      const u = insetStartU + ((insetEndU - insetStartU) * rivetStep) / 4;
+      const rivet = projectSidePoint(u, barY + 3);
+      ctx.fillRect(rivet.x - 1, rivet.y - 1, 2.5, 2.5);
+    }
+    ctx.fillStyle = SCENE_STYLE_CONFIG.gateIronColor;
+  }
+
+  // Stone threshold step extending from the side gate out onto the cobblestone road
+  const stepNear = projectSidePoint(gateStartU - 0.06, gateBaseY + 2);
+  const stepFar = projectSidePoint(gateEndU + 0.06, gateBaseY + 2);
+  ctx.fillStyle = "#475569";
+  ctx.beginPath();
+  ctx.moveTo(stepNear.x, stepNear.y);
+  ctx.lineTo(stepFar.x, stepFar.y);
+  ctx.lineTo(stepFar.x + 12, stepFar.y + 6);
+  ctx.lineTo(stepNear.x + 12, stepNear.y + 6);
+  ctx.closePath();
+  ctx.fill();
+
+  // 3. Fortress wall top walkway deck (semi-3D receding surface with flagstones)
+  const deckGradient = ctx.createLinearGradient(
+    0,
+    wallTopY - 8 - WALL_DEPTH_OFFSET_Y,
+    0,
+    wallTopY - 8,
+  );
+  deckGradient.addColorStop(0, "#334155");
+  deckGradient.addColorStop(0.6, "#64748b");
+  deckGradient.addColorStop(1, SCENE_STYLE_CONFIG.wallHighlightColor);
+  ctx.fillStyle = deckGradient;
+  ctx.beginPath();
+  ctx.moveTo(0, wallTopY - 8);
+  ctx.lineTo(wallWidthPx, wallTopY - 8);
+  ctx.lineTo(
+    wallWidthPx + WALL_DEPTH_OFFSET_X,
+    wallTopY - 8 - WALL_DEPTH_OFFSET_Y,
+  );
+  ctx.lineTo(0, wallTopY - 8 - WALL_DEPTH_OFFSET_Y);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = SCENE_STYLE_CONFIG.wallMortarColor;
+  ctx.stroke();
+
+  ctx.strokeStyle = "rgba(30, 41, 59, 0.45)";
+  for (let deckX = 36; deckX < wallWidthPx; deckX += 42) {
+    ctx.beginPath();
+    ctx.moveTo(deckX, wallTopY - 8);
+    ctx.lineTo(deckX + WALL_DEPTH_OFFSET_X, wallTopY - 8 - WALL_DEPTH_OFFSET_Y);
+    ctx.stroke();
+  }
+
+  // 4. Fortress wall front masonry body with subtle horizontal light falloff
+  const wallFaceGradient = ctx.createLinearGradient(
+    0,
+    wallTopY,
+    wallWidthPx,
+    groundY,
+  );
+  wallFaceGradient.addColorStop(0, SCENE_STYLE_CONFIG.wallBaseColor);
+  wallFaceGradient.addColorStop(1, SCENE_STYLE_CONFIG.wallDarkColor);
+  ctx.fillStyle = wallFaceGradient;
   ctx.fillRect(0, wallTopY, wallWidthPx, wallHeightPx + 8);
   ctx.strokeStyle = SCENE_STYLE_CONFIG.wallMortarColor;
   ctx.lineWidth = 1.5;
 
-  const rowHeightPx = 22;
-  const blockWidthPx = 44;
   for (let row = 0; row * rowHeightPx < wallHeightPx; row++) {
     const y = wallTopY + row * rowHeightPx;
     ctx.beginPath();
@@ -162,11 +416,25 @@ export function drawFortressWallAndRoad(
     }
   }
 
-  // Right vertical stone edge highlight + shadow
+  // Drop shadow directly underneath the parapet overhang + stone corbel brackets
+  ctx.fillStyle = "rgba(2, 6, 23, 0.48)";
+  ctx.fillRect(0, wallTopY + 2, wallWidthPx, 14);
+  for (let corbelX = 14; corbelX < wallWidthPx - 12; corbelX += 34) {
+    ctx.fillStyle = "#475569";
+    ctx.fillRect(corbelX, wallTopY + 2, 12, 12);
+    ctx.fillStyle = "#1e293b";
+    ctx.fillRect(corbelX + 10, wallTopY + 2, 4, 12);
+    ctx.fillStyle = "rgba(2, 6, 23, 0.5)";
+    ctx.fillRect(corbelX + 2, wallTopY + 14, 12, 5);
+  }
+
+  // Right vertical stone corner edge highlight
   ctx.fillStyle = SCENE_STYLE_CONFIG.wallDarkColor;
   ctx.fillRect(wallWidthPx - 10, wallTopY, 10, wallHeightPx + 8);
+  ctx.fillStyle = "rgba(226, 232, 240, 0.2)";
+  ctx.fillRect(wallWidthPx - 11, wallTopY, 2, wallHeightPx + 8);
 
-  // 3. Battlement parapet ledge & merlons along the top
+  // 5. Battlement parapet ledge & 3D-extruded merlons along the top
   ctx.fillStyle = SCENE_STYLE_CONFIG.wallHighlightColor;
   ctx.fillRect(0, wallTopY - 8, wallWidthPx + 6, 10);
   ctx.strokeRect(0, wallTopY - 8, wallWidthPx + 6, 10);
@@ -179,49 +447,60 @@ export function drawFortressWallAndRoad(
     x + merlonWidthPx <= wallWidthPx;
     x += merlonWidthPx + merlonGapPx
   ) {
+    const merlonTopY = wallTopY - 8 - merlonHeightPx;
+    // Right shaded side of merlon
+    ctx.fillStyle = "#1e293b";
+    ctx.beginPath();
+    ctx.moveTo(x + merlonWidthPx, merlonTopY);
+    ctx.lineTo(
+      x + merlonWidthPx + MERLON_DEPTH_PX,
+      merlonTopY - MERLON_DEPTH_PX,
+    );
+    ctx.lineTo(
+      x + merlonWidthPx + MERLON_DEPTH_PX,
+      merlonTopY + merlonHeightPx - MERLON_DEPTH_PX,
+    );
+    ctx.lineTo(x + merlonWidthPx, merlonTopY + merlonHeightPx);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Bright top cap of merlon
+    ctx.fillStyle = "#94a3b8";
+    ctx.beginPath();
+    ctx.moveTo(x, merlonTopY);
+    ctx.lineTo(x + MERLON_DEPTH_PX, merlonTopY - MERLON_DEPTH_PX);
+    ctx.lineTo(
+      x + merlonWidthPx + MERLON_DEPTH_PX,
+      merlonTopY - MERLON_DEPTH_PX,
+    );
+    ctx.lineTo(x + merlonWidthPx, merlonTopY);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Front face of merlon
     ctx.fillStyle = SCENE_STYLE_CONFIG.wallBaseColor;
-    ctx.fillRect(
-      x,
-      wallTopY - 8 - merlonHeightPx,
-      merlonWidthPx,
-      merlonHeightPx,
-    );
-    ctx.strokeRect(
-      x,
-      wallTopY - 8 - merlonHeightPx,
-      merlonWidthPx,
-      merlonHeightPx,
-    );
+    ctx.fillRect(x, merlonTopY, merlonWidthPx, merlonHeightPx);
+    ctx.strokeRect(x, merlonTopY, merlonWidthPx, merlonHeightPx);
   }
 
-  // 4. Arched iron-bound fortress gate at the right base of the wall
-  const gateWidthPx = 68;
-  const gateHeightPx = 96;
-  const gateX = wallWidthPx - gateWidthPx - 8;
-  const gateY = groundY - gateHeightPx;
-  ctx.fillStyle = SCENE_STYLE_CONFIG.gateWoodColor;
-  ctx.strokeStyle = SCENE_STYLE_CONFIG.gateIronColor;
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.moveTo(gateX, groundY + 4);
-  ctx.lineTo(gateX, gateY + 28);
-  ctx.arc(gateX + gateWidthPx / 2, gateY + 28, gateWidthPx / 2, Math.PI, 0);
-  ctx.lineTo(gateX + gateWidthPx, groundY + 4);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-
-  // Gate vertical planks & iron crossbars
-  ctx.lineWidth = 2;
-  for (let plankX = gateX + 16; plankX < gateX + gateWidthPx; plankX += 16) {
+  // 6. Receding merlons along the far right side edge of the wall
+  for (const u of [0.22, 0.56]) {
+    const baseNear = projectSidePoint(u, wallTopY - 8);
+    const baseFar = projectSidePoint(u + 0.2, wallTopY - 8);
+    ctx.fillStyle = "#334155";
+    ctx.strokeStyle = SCENE_STYLE_CONFIG.wallMortarColor;
+    ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.moveTo(plankX, gateY + 6);
-    ctx.lineTo(plankX, groundY + 4);
+    ctx.moveTo(baseNear.x, baseNear.y);
+    ctx.lineTo(baseFar.x, baseFar.y);
+    ctx.lineTo(baseFar.x, baseFar.y - merlonHeightPx);
+    ctx.lineTo(baseNear.x, baseNear.y - merlonHeightPx);
+    ctx.closePath();
+    ctx.fill();
     ctx.stroke();
   }
-  ctx.fillStyle = SCENE_STYLE_CONFIG.gateIronColor;
-  ctx.fillRect(gateX + 2, gateY + 44, gateWidthPx - 4, 6);
-  ctx.fillRect(gateX + 2, gateY + 72, gateWidthPx - 4, 6);
   ctx.restore();
 }
 

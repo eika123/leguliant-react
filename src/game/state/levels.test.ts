@@ -48,7 +48,7 @@ describe("levels and wall defense logic", () => {
 
   test("fellow wall archers draw and fire arrows at the battering ram", () => {
     const allies = createInitialAllies(wallLevel, 576);
-    expect(allies.length).toBe(2);
+    expect(allies.length).toBe(4);
     expect(allies[0]!.hairFilter).not.toBe(allies[1]!.hairFilter);
     expect(allies[0]!.bodyFilter).not.toBe(allies[1]!.bodyFilter);
 

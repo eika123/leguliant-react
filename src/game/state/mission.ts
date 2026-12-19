@@ -22,16 +22,33 @@ export const MISSION_CONFIG = {
   midPhaseEndRatio: 0.65,
 } as const;
 
-const EARLY_ENEMY_POOL: readonly EnemyType[] = ["orc-grunt", "forest-spider"];
+const EARLY_ENEMY_POOL: readonly EnemyType[] = [
+  "orc-grunt",
+  "orc-grunt",
+  "forest-spider",
+  "forest-spider",
+  "cave-troll",
+];
 const MID_ENEMY_POOL: readonly EnemyType[] = [
   "orc-grunt",
+  "orc-grunt",
+  "orc-berserker",
   "orc-berserker",
   "forest-spider",
+  "forest-spider",
+  "venom-spider",
   "venom-spider",
   "cave-troll",
 ];
 const LATE_ENEMY_POOL: readonly EnemyType[] = [
+  "orc-grunt",
+  "orc-grunt",
   "orc-berserker",
+  "orc-berserker",
+  "orc-berserker",
+  "forest-spider",
+  "forest-spider",
+  "venom-spider",
   "venom-spider",
   "cave-troll",
   "moss-troll",
@@ -91,6 +108,7 @@ export function stepMission(
   activeEnemyCount: number,
   isPlayerAlive: boolean,
   randomIntFn: (min: number, max: number) => number = getRandomInt,
+  allowTimerVictory: boolean = true,
 ): { state: MissionState; spawnType: EnemyType | null } {
   if (state.status !== "active") {
     return { state, spawnType: null };
@@ -103,16 +121,15 @@ export function stepMission(
     };
   }
 
-  const nextElapsedSec = Math.min(
-    MISSION_CONFIG.durationSec,
-    state.elapsedSec + deltaTimeSec,
-  );
+  const nextElapsedSec = allowTimerVictory
+    ? Math.min(MISSION_CONFIG.durationSec, state.elapsedSec + deltaTimeSec)
+    : state.elapsedSec + deltaTimeSec;
   const nextRemainingSec = Math.max(
     0,
     MISSION_CONFIG.durationSec - nextElapsedSec,
   );
 
-  if (nextRemainingSec <= 0) {
+  if (allowTimerVictory && nextRemainingSec <= 0) {
     return {
       state: {
         ...state,

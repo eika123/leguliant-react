@@ -1,4 +1,4 @@
-export type SkillId = "fire-arrows";
+export type SkillId = "fire-arrows" | "double-shot";
 
 export interface SkillDefinition {
   id: SkillId;
@@ -7,6 +7,7 @@ export interface SkillDefinition {
   keyCode: string;
   charges: number;
   cooldownSec: number;
+  description: string;
 }
 
 export interface SkillState {
@@ -24,11 +25,22 @@ export const SKILL_DEFINITIONS: Record<SkillId, SkillDefinition> = {
     keyCode: "Digit1",
     charges: 25,
     cooldownSec: 30,
+    description: "25 fire arrows",
+  },
+  "double-shot": {
+    id: "double-shot",
+    label: "Double Shot",
+    hotkeyLabel: "2",
+    keyCode: "Digit2",
+    charges: 10,
+    cooldownSec: 20,
+    description: "10 double-arrow volleys",
   },
 };
 
 export const SKILL_LIST: readonly SkillDefinition[] = [
   SKILL_DEFINITIONS["fire-arrows"],
+  SKILL_DEFINITIONS["double-shot"],
 ];
 
 /** Creates the initial ready-to-use state map for all player skills. */
@@ -39,6 +51,12 @@ export function createInitialSkillStates(): Record<SkillId, SkillState> {
       remainingCharges: 0,
       cooldownRemainingSec: 0,
       cooldownDurationSec: SKILL_DEFINITIONS["fire-arrows"].cooldownSec,
+    },
+    "double-shot": {
+      id: "double-shot",
+      remainingCharges: 0,
+      cooldownRemainingSec: 0,
+      cooldownDurationSec: SKILL_DEFINITIONS["double-shot"].cooldownSec,
     },
   };
 }
@@ -61,7 +79,7 @@ export function tryActivateSkill(state: SkillState): SkillState {
   };
 }
 
-/** Spends one fire-arrow charge if available, returning whether the shot is ignited. */
+/** Spends one charge of a skill if available, returning whether it was consumed. */
 export function consumeSkillCharge(state: SkillState): {
   state: SkillState;
   didConsume: boolean;
@@ -84,19 +102,28 @@ export function stepSkills(
   skills: Record<SkillId, SkillState>,
   deltaTimeSec: number,
 ): Record<SkillId, SkillState> {
-  const current = skills["fire-arrows"];
-  if (current.cooldownRemainingSec <= 0 || deltaTimeSec <= 0) {
+  if (deltaTimeSec <= 0) {
     return skills;
   }
 
-  return {
-    ...skills,
-    "fire-arrows": {
+  let hasChanged = false;
+  const nextSkills = { ...skills };
+
+  for (const definition of SKILL_LIST) {
+    const current = skills[definition.id];
+    if (current.cooldownRemainingSec <= 0) {
+      continue;
+    }
+
+    hasChanged = true;
+    nextSkills[definition.id] = {
       ...current,
       cooldownRemainingSec: Math.max(
         0,
         current.cooldownRemainingSec - deltaTimeSec,
       ),
-    },
-  };
+    };
+  }
+
+  return hasChanged ? nextSkills : skills;
 }

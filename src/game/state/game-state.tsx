@@ -69,8 +69,11 @@ import {
 } from "./skills";
 import {
   LEVEL_CONFIGS,
+  WALL_DEFENSE_RAM_WAVES,
+  WALL_DEFENSE_WAVE_INTERVAL_SEC,
   createInitialAllies,
   createLevelEnemies,
+  createWallDefenseWaveEnemies,
   getArcherFloorY,
   getArcherHorizontalBounds,
   hasBatteringRamBreachedWall,
@@ -190,6 +193,7 @@ function GameState({
   const nextDamageNumberIdRef = useRef(1);
   const previousPhaseRef = useRef<ChargePhase>(phase);
   const chargePowerRef = useRef(0);
+  const wallWaveIndexRef = useRef(0);
   const activeBuffsRef = useRef<ActiveBuff[]>(activeBuffs);
   const archerHpRef = useRef<number>(archerHp);
   const missionRef = useRef<MissionState>(createInitialMissionState());
@@ -246,6 +250,7 @@ function GameState({
     skillsRef.current = resetSkills;
     regenHealBufferRef.current = 0;
     chargePowerRef.current = 0;
+    wallWaveIndexRef.current = 0;
     setGroundBuffs(resetBuffs);
     setActiveBuffs([]);
     setSkills(resetSkills);
@@ -271,6 +276,10 @@ function GameState({
       }
       if (event.code === SKILL_DEFINITIONS["fire-arrows"].keyCode) {
         handleActivateSkill("fire-arrows");
+        return;
+      }
+      if (event.code === SKILL_DEFINITIONS["double-shot"].keyCode) {
+        handleActivateSkill("double-shot");
         return;
       }
       if (event.code === GAME_CONTROLS.meleeKey) {
@@ -307,29 +316,41 @@ function GameState({
       const fireChargeResult = consumeSkillCharge(
         skillsRef.current["fire-arrows"],
       );
-      if (fireChargeResult.didConsume) {
+      const doubleShotResult = consumeSkillCharge(
+        skillsRef.current["double-shot"],
+      );
+      if (fireChargeResult.didConsume || doubleShotResult.didConsume) {
         const updatedSkills = {
           ...skillsRef.current,
           "fire-arrows": fireChargeResult.state,
+          "double-shot": doubleShotResult.state,
         };
         skillsRef.current = updatedSkills;
         setSkills(updatedSkills);
       }
 
-      const arrowId = nextArrowIdRef.current++;
-      world.arrows = [
-        ...world.arrows,
-        createArrow(
+      const DOUBLE_SHOT_SPREAD_RAD = 0.035;
+      const aimAnglesRad = doubleShotResult.didConsume
+        ? [
+            aimAngleRad - DOUBLE_SHOT_SPREAD_RAD,
+            aimAngleRad + DOUBLE_SHOT_SPREAD_RAD,
+          ]
+        : [aimAngleRad];
+
+      const spawnedArrows = aimAnglesRad.map((shotAngleRad) => {
+        const arrowId = nextArrowIdRef.current++;
+        return createArrow(
           arrowId,
           world.archerX,
           world.archerY,
-          aimAngleRad,
+          shotAngleRad,
           chargePowerRef.current,
           BOW_CONFIGS[bowId],
           torsoScaleX,
           fireChargeResult.didConsume,
-        ),
-      ];
+        );
+      });
+      world.arrows = [...world.arrows, ...spawnedArrows];
       chargePowerRef.current = 0;
     }
     previousPhaseRef.current = phase;
@@ -391,6 +412,8 @@ function GameState({
         deltaTimeSec,
         livingEnemyCount,
         archerHpRef.current > 0,
+        undefined,
+        !level.isWallLevel,
       );
       missionRef.current = steppedMission;
 
@@ -670,9 +693,28 @@ function GameState({
         if (hasBatteringRamBreachedWall(finalEnemies, level)) {
           missionRef.current = { ...missionRef.current, status: "defeated" };
           setMissionStatus("defeated");
-        } else if (isBatteringRamDestroyed(finalEnemies, level)) {
-          missionRef.current = { ...missionRef.current, status: "victory" };
-          setMissionStatus("victory");
+        } else {
+          const nextWaveIndex = wallWaveIndexRef.current + 1;
+          const hasMoreWaves = nextWaveIndex < WALL_DEFENSE_RAM_WAVES.length;
+          const nextWaveTriggerSec =
+            nextWaveIndex * WALL_DEFENSE_WAVE_INTERVAL_SEC;
+
+          if (
+            hasMoreWaves &&
+            missionRef.current.elapsedSec >= nextWaveTriggerSec
+          ) {
+            wallWaveIndexRef.current = nextWaveIndex;
+            world.enemies = [
+              ...finalEnemies,
+              ...createWallDefenseWaveEnemies(nextWaveIndex, width, groundY),
+            ];
+          } else if (
+            !hasMoreWaves &&
+            isBatteringRamDestroyed(finalEnemies, level)
+          ) {
+            missionRef.current = { ...missionRef.current, status: "victory" };
+            setMissionStatus("victory");
+          }
         }
       }
 

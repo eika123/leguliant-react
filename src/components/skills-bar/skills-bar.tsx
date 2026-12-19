@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react";
+import doubleShotSvg from "../../../icons/skills/double-shot.svg";
 import fireArrowsSvg from "../../../icons/skills/fire-arrows.svg";
 import {
   SKILL_LIST,
@@ -9,6 +10,7 @@ import "./skills-bar.css";
 
 const SKILL_ICONS: Record<SkillId, string> = {
   "fire-arrows": fireArrowsSvg,
+  "double-shot": doubleShotSvg,
 };
 
 const FULL_CIRCLE_DEG = 360;
@@ -50,7 +52,7 @@ export function SkillsBar({ skills, onActivateSkill }: SkillsBarProps) {
             className={`skill-slot${hasCharges ? " skill-slot--active" : ""}`}
             disabled={isOnCooldown}
             onClick={() => onActivateSkill(definition.id)}
-            title={`${definition.label} (${definition.hotkeyLabel}) — ${definition.charges} fire arrows, ${definition.cooldownSec}s cooldown`}
+            title={`${definition.label} (${definition.hotkeyLabel}) — ${definition.description}, ${definition.cooldownSec}s cooldown`}
           >
             <img
               src={SKILL_ICONS[definition.id]}
