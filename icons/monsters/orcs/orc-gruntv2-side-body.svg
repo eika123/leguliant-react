@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 220" width="200" height="220">
+  <g stroke="#1c1c1c" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+
+    <!-- Loincloth from the side -->
+    <path d="M 82 148 L 114 148 L 112 174 L 98 168 L 84 174 Z" fill="#7a4e30" />
+
+    <!-- Torso / Breastplate in profile -->
+    <path d="M 80 96 Q 98 92 114 96 L 114 148 Q 96 152 80 148 Z" fill="#525659" />
+    <!-- Side detail on breastplate -->
+    <path d="M 82 114 Q 98 118 114 114" fill="none" />
+
+    <!-- Belt in profile -->
+    <path d="M 79 138 Q 96 142 115 138 L 115 150 Q 96 154 79 150 Z" fill="#5c3820" />
+    <rect x="78" y="137" width="8" height="14" rx="2" fill="#8e9499" />
+
+    <!-- Head in side profile (facing left) -->
+    <path d="M 74 52 L 118 52 L 118 96 L 74 96 Q 68 96 68 88 L 68 78 L 63 74 L 68 68 L 68 58 Q 68 52 74 52 Z" fill="#7c9954" />
+
+    <!-- Eye and brow in profile -->
+    <path d="M 71 65 L 82 68" fill="none" />
+    <circle cx="75" cy="71" r="2.5" fill="#1c1c1c" stroke="none" />
+
+    <!-- Mouth and tusk in profile -->
+    <path d="M 68 86 L 84 86" fill="none" />
+    <path d="M 72 86 L 75 78 L 79 86 Z" fill="#f2eedc" stroke-width="3.5" />
+
+    <!-- Ear (sticking out backward to the right) -->
+    <path d="M 106 64 L 128 58 L 114 76 Z" fill="#708a4c" />
+
+    <!-- Helmet in side profile -->
+    <path d="M 68 58 C 68 28, 122 28, 122 58 L 122 76 L 104 76 L 104 62 L 68 62 Z" fill="#5c6166" />
+    <!-- Helmet spike on top -->
+    <path d="M 90 32 L 95 16 L 100 32 Z" fill="#8e9499" />
+    <!-- Helmet rim / Visor -->
+    <path d="M 65 55 L 123 55 L 123 62 L 65 62 Z" fill="#767c82" />
+
+    <!-- Shoulder armor (Front) -->
+    <path d="M 84 110 Q 86 88 106 90 Q 122 92 120 112 Q 102 116 84 110 Z" fill="#686d70" />
+    <path d="M 88 103 Q 102 106 116 103" fill="none" stroke-width="3.5" />
+
+  </g>
+</svg>

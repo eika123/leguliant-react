@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 140" width="140" height="140">
+  <g stroke="#1c1c1c" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+    
+    <!-- Blade (curved scimitar with notch) -->
+    <path d="M 48 82 
+             C 34 62, 22 36, 20 14 
+             L 36 22 
+             Q 42 36, 48 44 
+             L 43 51 
+             L 52 55 
+             C 56 64, 60 72, 64 78 Z" 
+          fill="#9aa1a8" />
+
+    <!-- Edge / Lighter rim along the curve -->
+    <path d="M 25 22 C 28 40, 38 60, 51 77" fill="none" stroke="#c5ccd4" stroke-width="3" />
+
+    <!-- Crossguard (Hilt guard) -->
+    <path d="M 40 86 L 70 72 L 74 80 L 44 94 Z" fill="#525659" />
+
+    <!-- Grip / Handle -->
+    <path d="M 54 89 L 64 108 L 73 103 L 63 84 Z" fill="#6b442a" />
+
+    <!-- Pommel -->
+    <circle cx="70" cy="109" r="6" fill="#525659" />
+    
+  </g>
+</svg>

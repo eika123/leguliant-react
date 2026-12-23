@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 220" width="200" height="220">
+  <g stroke="#1c1c1c" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+    
+    <!-- Back arm (right arm on screen, holds shield) -->
+    <path d="M 122 105 Q 145 115 142 138 L 128 140 Q 130 122 115 115 Z" fill="#708a4c" />
+    <!-- Back hand -->
+    <circle cx="135" cy="142" r="9" fill="#708a4c" />
+
+    <!-- Back leg & boot -->
+    <path d="M 105 155 L 122 155 L 125 182 L 107 182 Z" fill="#5e7540" />
+    <path d="M 105 178 L 127 178 L 134 195 Q 134 202 124 202 L 105 202 Z" fill="#6b442a" />
+
+    <!-- Front leg & boot -->
+    <path d="M 76 155 L 94 155 L 92 182 L 74 182 Z" fill="#708a4c" />
+    <path d="M 72 178 L 94 178 L 94 196 Q 94 203 82 203 L 64 203 Q 58 203 62 195 Z" fill="#7a4e30" />
+
+    <!-- Loincloth / Belt flap -->
+    <path d="M 78 148 L 114 148 L 110 174 L 96 168 L 82 175 Z" fill="#7a4e30" />
+
+    <!-- Torso / Breastplate -->
+    <path d="M 70 96 Q 96 90 122 96 L 118 148 Q 96 154 74 148 Z" fill="#525659" />
+    <!-- Breastplate detail -->
+    <path d="M 76 108 Q 96 114 116 108" fill="none" />
+    <path d="M 96 111 L 96 140" fill="none" />
+
+    <!-- Belt & Belt buckle -->
+    <path d="M 73 138 Q 96 144 119 138 L 118 150 Q 96 156 74 150 Z" fill="#5c3820" />
+    <rect x="88" y="137" width="16" height="15" rx="2" fill="#8e9499" />
+
+    <!-- Shoulder armor (Back) -->
+    <path d="M 114 92 Q 134 92 138 112 Q 124 116 112 108 Z" fill="#686d70" />
+
+    <!-- Ears -->
+    <path d="M 68 62 L 50 56 L 64 74 Z" fill="#708a4c" />
+    <path d="M 122 62 L 140 56 L 126 74 Z" fill="#708a4c" />
+
+    <!-- Head / Face -->
+    <rect x="66" y="46" width="58" height="52" rx="16" fill="#7c9954" />
+    
+    <!-- Eyes and brows -->
+    <path d="M 73 65 L 86 69" fill="none" />
+    <path d="M 111 65 L 98 69" fill="none" />
+    <circle cx="80" cy="72" r="2.5" fill="#1c1c1c" stroke="none" />
+    <circle cx="104" cy="72" r="2.5" fill="#1c1c1c" stroke="none" />
+
+    <!-- Nose -->
+    <path d="M 88 75 Q 92 72 96 75" fill="none" />
+
+    <!-- Mouth and tusks -->
+    <path d="M 78 86 Q 92 83 106 86" fill="none" />
+    <path d="M 80 86 L 83 78 L 87 85 Z" fill="#f2eedc" stroke-width="3.5" />
+    <path d="M 104 86 L 101 78 L 97 85 Z" fill="#f2eedc" stroke-width="3.5" />
+
+    <!-- Helmet -->
+    <path d="M 62 58 C 62 28, 128 28, 128 58 Z" fill="#5c6166" />
+    <!-- Helmet spike on top -->
+    <path d="M 90 32 L 95 16 L 100 32 Z" fill="#8e9499" />
+    <!-- Helmet rim / Nose guard -->
+    <path d="M 60 55 Q 95 62 130 55 L 128 63 Q 95 69 62 63 Z" fill="#767c82" />
+    <path d="M 91 61 L 99 61 L 97 71 L 93 71 Z" fill="#767c82" />
+
+    <!-- Front arm (left arm on screen, holds sword) -->
+    <path d="M 68 106 Q 52 122 62 142 L 75 137 Q 68 122 78 114 Z" fill="#7c9954" />
+    <!-- Front hand (fist) -->
+    <circle cx="67" cy="143" r="10" fill="#7c9954" />
+
+    <!-- Shoulder armor (Front) -->
+    <path d="M 54 112 Q 56 88 82 90 Q 84 108 66 116 Z" fill="#686d70" />
+    <path d="M 58 105 Q 70 107 78 101" fill="none" stroke-width="3.5" />
+  </g>
+</svg>

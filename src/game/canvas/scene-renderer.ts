@@ -20,7 +20,11 @@ import {
   type EnemyType,
 } from "../state/enemies";
 import { STANDARD_ARROW_CONFIG } from "./archer-renderer";
-import { isHumanoidEnemyType, renderHumanoidEnemy } from "./enemy-renderer";
+import {
+  isHumanoidEnemyType,
+  renderHumanoidEnemy,
+  type EnemyEquipmentSprites,
+} from "./enemy-renderer";
 import {
   RAMPART_PERSPECTIVE_CONFIG,
   getRampartGateTargetX,
@@ -2202,6 +2206,7 @@ export function drawEnemies(
   groundY: number,
   shouldShowHitboxes: boolean,
   elapsedTimeSec = 0,
+  enemyEquipmentSprites?: Partial<Record<EnemyType, EnemyEquipmentSprites>>,
 ): void {
   if (!enemyImages) return;
 
@@ -2295,6 +2300,7 @@ export function drawEnemies(
         image,
         definition.attackDurationSec,
         isPushingRam,
+        enemyEquipmentSprites?.[enemy.type],
       );
     } else {
       ctx.save();

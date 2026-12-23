@@ -9,7 +9,9 @@ import arrowSvg from "../../../icons/archer/arrow.svg";
 import speedBuffSvg from "../../../icons/buffs/speed-buff.svg";
 import healthBuffSvg from "../../../icons/buffs/health-buff.svg";
 import regenBuffSvg from "../../../icons/buffs/regen-buff.svg";
-import orcGruntSvg from "../../../icons/monsters/orcs/orc-grunt.svg";
+import orcGruntSvg from "../../../icons/monsters/orcs/orc-gruntv2-side-body.svg";
+import orcScimitarSvg from "../../../icons/weapons/swords/scimitar-orcish.svg";
+import orcShieldSvg from "../../../icons/armor/shields/shield-wooden-orcish.svg";
 import orcBerserkerSvg from "../../../icons/monsters/orcs/orc-berserker.svg";
 import caveTrollSvg from "../../../icons/monsters/trolls/cave-troll.svg";
 import mossTrollSvg from "../../../icons/monsters/trolls/moss-troll.svg";
@@ -37,6 +39,7 @@ import {
   renderArcher,
   type BowId,
 } from "./archer-renderer";
+import type { EnemyEquipmentSprites } from "./enemy-renderer";
 import {
   drawAimGuide,
   drawArrows,
@@ -72,6 +75,7 @@ interface SpriteAssets {
   arrow: HTMLImageElement;
   buffs: Record<BuffType, HTMLImageElement>;
   enemies: Record<EnemyType, HTMLImageElement>;
+  enemyEquipment: Partial<Record<EnemyType, EnemyEquipmentSprites>>;
 }
 
 const loadImage = (src: string): HTMLImageElement => {
@@ -168,6 +172,12 @@ export function GameCanvas({
         "forest-spider": loadImage(forestSpiderSvg),
         "venom-spider": loadImage(venomSpiderSvg),
         "battering-ram": loadImage(batteringRamSvg),
+      },
+      enemyEquipment: {
+        "orc-grunt": {
+          weapon: loadImage(orcScimitarSvg),
+          shield: loadImage(orcShieldSvg),
+        },
       },
     };
   }, []);
@@ -306,6 +316,7 @@ export function GameCanvas({
         world.groundY,
         shouldShowHitboxes,
         world.elapsedTimeSec,
+        sprites?.enemyEquipment,
       );
 
       const torsoScaleX = world.moveDirection !== 0 ? RUNNING_TORSO_SCALE_X : 1;

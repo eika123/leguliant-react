@@ -95,7 +95,7 @@ export const ENEMY_DEFINITIONS: Record<EnemyType, EnemyDefinition> = {
   "orc-grunt": {
     type: "orc-grunt",
     label: "Orc Grunt",
-    widthPx: 90,
+    widthPx: 102,
     heightPx: 112,
     groundOverlapPx: 8,
     maxHp: 100,

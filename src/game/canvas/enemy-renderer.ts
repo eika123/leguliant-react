@@ -15,7 +15,17 @@ import {
 export type HumanoidEnemyType =
   "orc-grunt" | "orc-berserker" | "cave-troll" | "moss-troll";
 
-export type EnemyWeaponType = "cleaver" | "battleaxe" | "club" | "moss-club";
+export type EnemyWeaponType =
+  | "cleaver"
+  | "scimitar"
+  | "battleaxe"
+  | "club"
+  | "moss-club";
+
+export interface EnemyEquipmentSprites {
+  weapon?: HTMLImageElement;
+  shield?: HTMLImageElement;
+}
 
 export interface EnemyRigConfig extends SoldierRigConfig {
   upperArmLength: number;
@@ -27,6 +37,7 @@ export interface EnemyRigConfig extends SoldierRigConfig {
   handColor: string;
   handRadiusPx: number;
   weaponType: EnemyWeaponType;
+  hasShield?: boolean;
 }
 
 export interface EnemySwingPose {
@@ -36,12 +47,34 @@ export interface EnemySwingPose {
 
 const ORC_SVG_WIDTH = 120;
 const ORC_SVG_HEIGHT = 150;
+const ORC_V2_SVG_WIDTH = 200;
+const ORC_V2_SVG_HEIGHT = 220;
 const TROLL_SVG_WIDTH = 160;
 const TROLL_SVG_HEIGHT = 200;
+
+const SCIMITAR_SPRITE_CONFIG = {
+  drawSizePx: 54,
+  gripRatioX: 63 / 140,
+  gripRatioY: 95 / 140,
+  /** Counter-rotates the SVG's diagonal grip-to-tip vector (-43, -81) onto +x. */
+  alignRotationRad: Math.atan2(81, 43),
+} as const;
+
+const ORC_SHIELD_SPRITE_CONFIG = {
+  widthPx: 26,
+  heightPx: 31,
+  offsetX: -6,
+  offsetY: -2,
+} as const;
 
 const orcRatio = (x: number, y: number): Point => ({
   x: x / ORC_SVG_WIDTH,
   y: y / ORC_SVG_HEIGHT,
+});
+
+const orcV2Ratio = (x: number, y: number): Point => ({
+  x: x / ORC_V2_SVG_WIDTH,
+  y: y / ORC_V2_SVG_HEIGHT,
 });
 
 const trollRatio = (x: number, y: number): Point => ({
@@ -74,51 +107,52 @@ const ENEMY_ANIMATION_CONFIG = {
 
 export const HUMANOID_ENEMY_RIGS: Record<HumanoidEnemyType, EnemyRigConfig> = {
   "orc-grunt": {
-    width: 90,
+    width: 102,
     height: 112,
-    spineCenterRatioX: 60 / ORC_SVG_WIDTH,
-    frontShoulderRatio: orcRatio(44, 64),
-    backShoulderRatio: orcRatio(76, 64),
-    cloakAnchorRatio: orcRatio(60, 58),
-    hairAnchorRatio: orcRatio(56, 36),
-    armColor: "#65a30d",
-    backArmColor: "#4d7c0f",
-    armOutlineColor: "#1a2e05",
-    handColor: "#65a30d",
+    spineCenterRatioX: 98 / ORC_V2_SVG_WIDTH,
+    frontShoulderRatio: orcV2Ratio(100, 108),
+    backShoulderRatio: orcV2Ratio(88, 108),
+    cloakAnchorRatio: orcV2Ratio(98, 96),
+    hairAnchorRatio: orcV2Ratio(96, 52),
+    armColor: "#7c9954",
+    backArmColor: "#5e7540",
+    armOutlineColor: "#1c1c1c",
+    handColor: "#7c9954",
     armWidth: 8,
-    upperArmLength: 14,
-    forearmLength: 13,
+    upperArmLength: 13,
+    forearmLength: 12,
     upperArmWidth: 8.5,
-    forearmWidth: 7,
-    handRadiusPx: 3.6,
-    weaponType: "cleaver",
+    forearmWidth: 7.2,
+    handRadiusPx: 4.5,
+    weaponType: "scimitar",
+    hasShield: true,
     backLeg: {
-      hipRatio: orcRatio(52, 102),
+      hipRatio: orcV2Ratio(92, 155),
       length: 25,
       width: 9,
-      restAngle: (6 * Math.PI) / 180,
-      legColor: "#65a30d",
-      bootColor: "#451a03",
-      outlineColor: "#1a2e05",
-      bootOutlineColor: "#1a2e05",
-      bootWidth: 12,
+      restAngle: (5 * Math.PI) / 180,
+      legColor: "#5e7540",
+      bootColor: "#6b442a",
+      outlineColor: "#1c1c1c",
+      bootOutlineColor: "#1c1c1c",
+      bootWidth: 12.5,
       bootHeight: 7.5,
       bootOffsetX: -3,
     },
     frontLeg: {
-      hipRatio: orcRatio(68, 102),
+      hipRatio: orcV2Ratio(103, 155),
       length: 25,
       width: 9,
-      restAngle: (-6 * Math.PI) / 180,
-      legColor: "#4d7c0f",
-      bootColor: "#361402",
-      outlineColor: "#1a2e05",
-      bootOutlineColor: "#1a2e05",
-      bootWidth: 12,
+      restAngle: (-5 * Math.PI) / 180,
+      legColor: "#708a4c",
+      bootColor: "#7a4e30",
+      outlineColor: "#1c1c1c",
+      bootOutlineColor: "#1c1c1c",
+      bootWidth: 12.5,
       bootHeight: 7.5,
       bootOffsetX: -3,
     },
-    runHipRatio: orcRatio(60, 100),
+    runHipRatio: orcV2Ratio(98, 152),
     runThighLength: 16,
     runShinLength: 15,
     groundOffsetY: 104,
@@ -398,12 +432,32 @@ function drawEnemyWeapon(
   hand: Point,
   weaponAngleRad: number,
   weaponType: EnemyWeaponType,
+  weaponImage?: HTMLImageElement,
 ): void {
   ctx.save();
   ctx.translate(hand.x, hand.y);
   ctx.rotate(weaponAngleRad);
 
-  if (weaponType === "cleaver") {
+  if (
+    weaponType === "scimitar" &&
+    weaponImage &&
+    weaponImage.complete &&
+    weaponImage.naturalWidth > 0
+  ) {
+    ctx.rotate(SCIMITAR_SPRITE_CONFIG.alignRotationRad);
+    const sizePx = SCIMITAR_SPRITE_CONFIG.drawSizePx;
+    ctx.drawImage(
+      weaponImage,
+      -sizePx * SCIMITAR_SPRITE_CONFIG.gripRatioX,
+      -sizePx * SCIMITAR_SPRITE_CONFIG.gripRatioY,
+      sizePx,
+      sizePx,
+    );
+    ctx.restore();
+    return;
+  }
+
+  if (weaponType === "cleaver" || weaponType === "scimitar") {
     ctx.fillStyle = "#78350f";
     ctx.strokeStyle = "#451a03";
     ctx.lineWidth = 1.4;
@@ -483,6 +537,8 @@ function drawEnemyArm(
   rig: EnemyRigConfig,
   fillColor: string,
   weaponAngleRad: number | null,
+  equipmentSprites?: EnemyEquipmentSprites,
+  drawShield = false,
 ): void {
   // Bend elbow slightly outward/back (+x, +y) for left-facing humanoid arms
   const { knee: elbow, ankle: wrist } = solveTwoBoneIK(
@@ -512,9 +568,33 @@ function drawEnemyArm(
     rig.armOutlineColor,
   );
   if (weaponAngleRad !== null) {
-    drawEnemyWeapon(ctx, wrist, weaponAngleRad, rig.weaponType);
+    drawEnemyWeapon(
+      ctx,
+      wrist,
+      weaponAngleRad,
+      rig.weaponType,
+      equipmentSprites?.weapon,
+    );
   }
   drawHand(ctx, wrist, rig.handRadiusPx, rig.handColor, rig.armOutlineColor);
+  if (
+    drawShield &&
+    equipmentSprites?.shield &&
+    equipmentSprites.shield.complete &&
+    equipmentSprites.shield.naturalWidth > 0
+  ) {
+    ctx.drawImage(
+      equipmentSprites.shield,
+      wrist.x -
+        ORC_SHIELD_SPRITE_CONFIG.widthPx / 2 +
+        ORC_SHIELD_SPRITE_CONFIG.offsetX,
+      wrist.y -
+        ORC_SHIELD_SPRITE_CONFIG.heightPx / 2 +
+        ORC_SHIELD_SPRITE_CONFIG.offsetY,
+      ORC_SHIELD_SPRITE_CONFIG.widthPx,
+      ORC_SHIELD_SPRITE_CONFIG.heightPx,
+    );
+  }
 }
 
 /**
@@ -527,6 +607,7 @@ export function renderHumanoidEnemy(
   bodyImage: HTMLImageElement,
   attackDurationSec: number,
   isPushingRam = false,
+  equipmentSprites?: EnemyEquipmentSprites,
 ): void {
   if (!isHumanoidEnemyType(enemy.type)) return;
   const rig = HUMANOID_ENEMY_RIGS[enemy.type];
@@ -587,7 +668,43 @@ export function renderHumanoidEnemy(
     y: enemy.y + rig.height * rig.frontShoulderRatio.y,
   };
 
-  // 1. Back arm (behind torso)
+  const resolveWeaponArmPose = (): {
+    hand: Point;
+    weaponAngleRad: number | null;
+  } => {
+    if (isPushingRam) {
+      return {
+        hand: {
+          x:
+            frontShoulder.x -
+            armReachPx * ENEMY_ANIMATION_CONFIG.pushHandForwardRatio,
+          y: frontShoulder.y + ENEMY_ANIMATION_CONFIG.pushHandDropPx,
+        },
+        weaponAngleRad: null,
+      };
+    }
+    if (enemy.isSwinging && attackDurationSec > 0) {
+      const swingProgress = enemy.attackElapsedSec / attackDurationSec;
+      return computeEnemySwingPose(frontShoulder, swingProgress, armReachPx);
+    }
+    if (isRunning) {
+      return {
+        hand: computeEnemyRunArmTarget(
+          frontShoulder,
+          enemy.walkPhase,
+          0,
+          armReachPx,
+        ),
+        weaponAngleRad:
+          ENEMY_ANIMATION_CONFIG.readyWeaponAngleRad +
+          Math.sin(enemy.walkPhase * Math.PI * 2) * 0.2,
+      };
+    }
+    return computeEnemySwingPose(frontShoulder, 0, armReachPx);
+  };
+
+  // Shielded enemies (orc-grunt v2) hold their scimitar in the back arm forward-left
+  // and their wooden shield on the near-side front arm.
   const backHandTarget = isPushingRam
     ? {
         x:
@@ -601,7 +718,28 @@ export function renderHumanoidEnemy(
           x: backShoulder.x + armReachPx * 0.2,
           y: backShoulder.y + armReachPx * 0.65,
         };
-  drawEnemyArm(ctx, backShoulder, backHandTarget, rig, rig.backArmColor, null);
+
+  if (rig.hasShield) {
+    const weaponPose = resolveWeaponArmPose();
+    drawEnemyArm(
+      ctx,
+      backShoulder,
+      weaponPose.hand,
+      rig,
+      rig.backArmColor,
+      weaponPose.weaponAngleRad,
+      equipmentSprites,
+    );
+  } else {
+    drawEnemyArm(
+      ctx,
+      backShoulder,
+      backHandTarget,
+      rig,
+      rig.backArmColor,
+      null,
+    );
+  }
 
   // 2. Articulated 2-bone IK soldier legs mirrored to face left
   drawSoldierLegs(
@@ -618,57 +756,46 @@ export function renderHumanoidEnemy(
   // 3. Torso + head SVG
   ctx.drawImage(bodyImage, enemy.x, enemy.y, rig.width, rig.height);
 
-  // 4. Front weapon arm (in front of torso) — braced forward without weapon while pushing a ram
-  if (isPushingRam) {
-    const pushHandTarget: Point = {
-      x:
-        frontShoulder.x -
-        armReachPx * ENEMY_ANIMATION_CONFIG.pushHandForwardRatio,
-      y: frontShoulder.y + ENEMY_ANIMATION_CONFIG.pushHandDropPx,
-    };
-    drawEnemyArm(ctx, frontShoulder, pushHandTarget, rig, rig.armColor, null);
-  } else if (enemy.isSwinging && attackDurationSec > 0) {
-    const swingProgress = enemy.attackElapsedSec / attackDurationSec;
-    const swingPose = computeEnemySwingPose(
-      frontShoulder,
-      swingProgress,
-      armReachPx,
-    );
+  // 4. Front arm (shield arm on shielded enemies, weapon arm otherwise)
+  if (rig.hasShield) {
+    const shieldHandTarget = isPushingRam
+      ? {
+          x:
+            frontShoulder.x -
+            armReachPx * ENEMY_ANIMATION_CONFIG.pushHandForwardRatio,
+          y: frontShoulder.y + ENEMY_ANIMATION_CONFIG.pushHandDropPx,
+        }
+      : isRunning
+        ? computeEnemyRunArmTarget(
+            frontShoulder,
+            enemy.walkPhase,
+            0.5,
+            armReachPx * 0.72,
+          )
+        : {
+            x: frontShoulder.x + armReachPx * 0.14,
+            y: frontShoulder.y + armReachPx * 0.68,
+          };
     drawEnemyArm(
       ctx,
       frontShoulder,
-      swingPose.hand,
+      shieldHandTarget,
       rig,
       rig.armColor,
-      swingPose.weaponAngleRad,
-    );
-  } else if (isRunning) {
-    const runHandTarget = computeEnemyRunArmTarget(
-      frontShoulder,
-      enemy.walkPhase,
-      0,
-      armReachPx,
-    );
-    const runWeaponAngleRad =
-      ENEMY_ANIMATION_CONFIG.readyWeaponAngleRad +
-      Math.sin(enemy.walkPhase * Math.PI * 2) * 0.2;
-    drawEnemyArm(
-      ctx,
-      frontShoulder,
-      runHandTarget,
-      rig,
-      rig.armColor,
-      runWeaponAngleRad,
+      null,
+      equipmentSprites,
+      !isPushingRam,
     );
   } else {
-    const readyPose = computeEnemySwingPose(frontShoulder, 0, armReachPx);
+    const weaponPose = resolveWeaponArmPose();
     drawEnemyArm(
       ctx,
       frontShoulder,
-      readyPose.hand,
+      weaponPose.hand,
       rig,
       rig.armColor,
-      readyPose.weaponAngleRad,
+      weaponPose.weaponAngleRad,
+      equipmentSprites,
     );
   }
 

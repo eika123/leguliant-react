@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 120" width="100" height="120">
+  <g stroke="#1c1c1c" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+    
+    <!-- Outer iron ring -->
+    <ellipse cx="50" cy="60" rx="34" ry="46" fill="#5c6166" />
+    
+    <!-- Inner wooden board -->
+    <ellipse cx="50" cy="60" rx="25" ry="36" fill="#7a4e30" />
+
+    <!-- Plank lines on the wood -->
+    <line x1="42" y1="26" x2="42" y2="94" stroke-width="3.5" />
+    <line x1="58" y1="26" x2="58" y2="94" stroke-width="3.5" />
+
+    <!-- Center shield boss -->
+    <ellipse cx="50" cy="60" rx="10" ry="14" fill="#8e9499" />
+    <ellipse cx="48" cy="58" rx="4" ry="6" fill="#b8bfc7" stroke="none" />
+
+    <!-- Rivets on the iron ring -->
+    <circle cx="50" cy="19" r="2" fill="#1c1c1c" stroke="none" />
+    <circle cx="50" cy="101" r="2" fill="#1c1c1c" stroke="none" />
+    <circle cx="21" cy="60" r="2" fill="#1c1c1c" stroke="none" />
+    <circle cx="79" cy="60" r="2" fill="#1c1c1c" stroke="none" />
+
+  </g>
+</svg>
